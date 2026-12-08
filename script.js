@@ -67,24 +67,60 @@ const waterDroplets = Array.from({ length: 620 }, (_, index) => ({
   speed: 0.67 + waterRandom() * 0.56,
   size: 0.54 + waterRandom() * 0.88,
   length: 1 + waterRandom() * 2.1,
+  splash: index % 5 === 0,
   color: index % 3 === 0 ? "#39baff" : "#1669d9"
 }));
 
 function waterfall(ctx, width, height, time) {
   const streamWidth = Math.min(width * 0.32, height * 0.48);
   const center = width * 0.5;
-  const fallDistance = height + 16;
+  const landing = height * 0.94;
+  const fallDistance = landing + 8;
   for (const drop of waterDroplets) {
-    const age = (drop.phase + time * drop.speed) % 1;
-    const fall = age * (0.57 + 0.43 * age);
+    const age = (drop.phase * 1.18 + time * drop.speed) % 1.18;
+    const progress = Math.min(age, 1);
+    const fall = progress * (0.57 + 0.43 * progress);
     const sway = Math.sin(fall * 8 + drop.phase * 6.28) * streamWidth * 0.075;
     const x = center + drop.lane * streamWidth * (0.8 + fall * 0.4) + sway * drop.drift;
-    const y = fall * fallDistance - 8;
     ctx.fillStyle = drop.color;
-    ctx.beginPath();
-    ctx.ellipse(x, y, drop.size, drop.length * (0.65 + fall * 0.8), drop.drift * 0.075, 0, tau);
-    ctx.fill();
+
+    if (age <= 1) {
+      const y = fall * fallDistance - 8;
+      ctx.beginPath();
+      ctx.ellipse(x, y, drop.size, drop.length * (0.65 + fall * 0.8), drop.drift * 0.075, 0, tau);
+      ctx.fill();
+    } else if (drop.splash) {
+      const bounce = (age - 1) / 0.18;
+      const rise = 4 * bounce * (1 - bounce) * (3 + 8 * drop.size);
+      ctx.globalAlpha = 0.74 * (1 - bounce);
+      dot(ctx, x + drop.drift * 17 * bounce, landing - rise, drop.size * 0.69);
+      dot(ctx, x - drop.drift * 11 * bounce, landing - rise * 0.53, drop.size * 0.46);
+      ctx.globalAlpha = 1;
+    }
   }
+}
+
+function signalLine(ctx, w, h) {
+  const coordinates = [
+    [0.12, 0.53], [0.20, 0.43], [0.29, 0.47], [0.39, 0.32],
+    [0.48, 0.39], [0.58, 0.25], [0.67, 0.30], [0.76, 0.19],
+    [0.82, 0.23], [0.89, 0.12]
+  ];
+  ctx.beginPath();
+  ctx.moveTo(coordinates[0][0] * w, coordinates[0][1] * h);
+  for (let i = 1; i < coordinates.length; i++) {
+    const [previousX, previousY] = coordinates[i - 1];
+    const [x, y] = coordinates[i];
+    const midpoint = ((previousX + x) / 2) * w;
+    ctx.bezierCurveTo(midpoint, previousY * h, midpoint, y * h, x * w, y * h);
+  }
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#80e1f5";
+  ctx.shadowColor = "#36c3e8";
+  ctx.shadowBlur = 8;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
 }
 
 function swarm(ctx, w, h, time) {
@@ -259,7 +295,8 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "waterfall"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", controller]
+  [".art-studios", controller],
+  [".art-signal", signalLine]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
 }
