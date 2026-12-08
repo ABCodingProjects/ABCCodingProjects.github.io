@@ -72,48 +72,19 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   background-size: auto, 24px 24px, 24px 24px;
   background-position: center;
 }
-.art-waterfall { background: radial-gradient(ellipse at 48% 80%, #193549, transparent 58%), linear-gradient(152deg, #1a2b39, #091017 60%); }
-.art-waterfall::before { content: ""; position: absolute; inset: 0; background: #243440; clip-path: polygon(0 27%, 13% 18%, 24% 19%, 34% 11%, 47% 18%, 56% 16%, 70% 27%, 84% 31%, 100% 24%, 100% 48%, 83% 53%, 72% 47%, 62% 54%, 49% 46%, 35% 56%, 25% 46%, 16% 55%, 0 51%); opacity: .58; }
-.art-waterfall::after { content: ""; position: absolute; inset: 14% 0 16%; z-index: 1; background: linear-gradient(90deg, transparent, #83d0ff35 46%, #d8f4ffad 51%, #71c8ff35 55%, transparent); clip-path: polygon(45% 0, 55% 0, 55% 72%, 59% 100%, 42% 100%, 47% 72%); }
-.art-waterfall canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-.pool { position: absolute; inset: 79% 13% 7%; border-radius: 50%; border: 1px solid #74bbdd68; background: radial-gradient(ellipse, #97dfff64, #173a5044 48%, transparent 73%); box-shadow: 0 0 30px #5cc2ff28; }
-.pool::after { content: ""; position: absolute; inset: 18%; border: 1px solid #a8e0ff65; border-radius: inherit; }
-.waterfall-toggle, .hop-toggle { position: absolute; z-index: 3; right: .65rem; bottom: .65rem; font-size: .75rem; padding: .2rem .5rem; color: var(--text); background: #0a0d12; border: 1px solid #607585; border-radius: .25rem; cursor: pointer; }
-
-.art-swarm::before, .art-swarm::after { content: ""; position: absolute; left: 30%; top: 50%; width: 42%; height: 1px; background: var(--accent); opacity: .45; }
-.art-swarm::after { transform: rotate(-22deg); }
-.node, .pulse { position: absolute; width: 1rem; aspect-ratio: 1; border: 1px solid var(--accent); border-radius: 50%; background: #35264c; transform: translate(-50%, -50%); }
-.node.one { left: 30%; top: 50%; }
-.node.two { left: 50%; top: 50%; }
-.node.three { left: 35%; top: calc(50% + 3.5vw); }
-.node.four { left: 70%; top: 50%; box-shadow: 0 0 18px #bc99ff73; }
-.pulse { display: none; width: .45rem; left: 30%; top: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
-.has-entered.art-swarm .pulse { display: block; animation: relay 1.6s ease-in-out forwards; }
-@keyframes relay { 0% { left: 30%; } 48% { left: 50%; } 60% { left: 50%; } 100% { left: 70%; opacity: 0; } }
-
-.track { position: absolute; inset: auto 14% 32%; border-top: 1px solid #ffc27680; }
-.obstacle { position: absolute; left: 63%; bottom: 32%; width: .9rem; height: 1.35rem; border: 1px solid var(--accent); border-radius: .15rem; }
-.dog { position: absolute; left: 33%; bottom: 36%; width: 3.5rem; height: .9rem; background: var(--accent); border-radius: 60% 45% 52% 60%; }
-.dog i { position: absolute; right: -.35rem; top: -.65rem; width: 1.15rem; height: 1.15rem; background: inherit; border-radius: 50% 65% 38% 55%; }
-.dog i::after { content: ""; position: absolute; right: -.26rem; top: .42rem; width: .55rem; height: .36rem; border-radius: 50%; background: inherit; }
-.dog b { position: absolute; right: .5rem; top: -.4rem; width: .4rem; height: .7rem; background: #885525; border-radius: 45%; transform: rotate(18deg); }
-.dog em { position: absolute; left: -.75rem; top: -.16rem; width: .95rem; height: .23rem; background: inherit; transform: rotate(27deg); border-radius: 50%; }
-.dog span { position: absolute; left: .65rem; bottom: -.47rem; width: .27rem; height: .7rem; background: inherit; border-radius: .1rem; box-shadow: 1.95rem 0 var(--accent); }
-.art-studios.hop .dog { animation: hop .95s ease-in-out; }
-@keyframes hop {
-  0% { left: 33%; }
-  27% { transform: translateY(0); }
-  55% { transform: translateY(-3.1rem) rotate(-6deg); }
-  78% { transform: translateY(0); opacity: 1; }
-  94% { left: 79%; opacity: 0; }
-  95% { left: 33%; opacity: 0; }
-  100% { opacity: 1; }
+.art-waterfall {
+  background: radial-gradient(ellipse at 50% 80%, #10232d 0%, transparent 58%), linear-gradient(162deg, #131d24, #070b10 70%);
 }
-
-.perimeter { position: absolute; inset: 22% 29%; border: 1px solid var(--accent); border-radius: 22% 22% 40% 40%; box-shadow: inset 0 0 22px #78e3b526; }
-.core { position: absolute; top: 47%; left: 49%; width: .55rem; aspect-ratio: 1; background: var(--accent); border-radius: 50%; box-shadow: -1.6rem .8rem #78e3b590, 1.6rem .8rem #78e3b590; }
-.has-entered.art-sentinel .perimeter { animation: perimeter 1.3s ease-out; }
-@keyframes perimeter { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0); } }
+.art-waterfall::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #25313a;
+  opacity: .35;
+  clip-path: polygon(0 28%, 16% 14%, 26% 21%, 43% 12%, 53% 16%, 67% 21%, 84% 35%, 100% 24%, 100% 47%, 82% 52%, 65% 42%, 48% 44%, 31% 52%, 17% 45%, 0 56%);
+}
+.art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.art-toggle { position: absolute; right: .65rem; bottom: .65rem; font-size: .75rem; padding: .2rem .5rem; color: var(--text); background: #0a0d12; border: 1px solid #607585; border-radius: .25rem; cursor: pointer; }
 
 .trend { position: absolute; inset: 19% 13% 24%; background: var(--accent); clip-path: polygon(0 84%, 22% 58%, 39% 67%, 59% 35%, 74% 47%, 100% 10%, 100% 13%, 74% 50%, 59% 38%, 39% 70%, 22% 61%, 0 87%); }
 .has-entered.art-signal .trend { animation: draw 1.45s ease-out; }
@@ -134,10 +105,5 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .pulse { display: none !important; }
 }
 
-.hop-figure { position: relative; }
-@media (prefers-reduced-motion: reduce) {
-  .hop-figure button, .art-waterfall .waterfall-toggle, .art-waterfall canvas { display: none; }
-}
