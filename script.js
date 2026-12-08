@@ -72,7 +72,7 @@ const waterDroplets = Array.from({ length: 620 }, (_, index) => ({
 }));
 
 function waterfall(ctx, width, height, time) {
-  const streamWidth = Math.min(width * 0.32, height * 0.48);
+  const streamWidth = Math.min(width * 0.65, height * 0.48);
   const center = width * 0.5;
   const landing = height * 0.94;
   const fallDistance = landing + 8;
@@ -236,7 +236,9 @@ function mountArt(art, draw, name, duration) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  if (name && art.closest(".card")) duration = 4.5;
+  const card = art.closest(".card");
+  const controllerCard = card && draw === controller;
+  if (name && card) duration = 4.5;
   const timed = Number.isFinite(duration);
   const animated = Boolean((name || timed) && "IntersectionObserver" in window);
   let w = 1;
@@ -305,9 +307,19 @@ function mountArt(art, draw, name, duration) {
     });
   }
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+    visible = entry.isIntersecting && (!controllerCard || entry.intersectionRatio >= 0.55);
     sync();
-  }, { threshold: 0.15 }).observe(art);
+  }, { threshold: controllerCard ? [0, 0.55] : 0.15 }).observe(art);
+  if (controllerCard) {
+    const replay = () => {
+      if (motion.matches) return;
+      time = 0;
+      last = 0;
+      sync();
+    };
+    card.addEventListener("pointerenter", replay);
+    card.addEventListener("focus", replay);
+  }
   motion.addEventListener("change", sync);
   document.addEventListener("visibilitychange", sync);
   sync();

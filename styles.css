@@ -72,7 +72,39 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   background-size: auto, 24px 24px, 24px 24px;
   background-position: center;
 }
-.art-waterfall { background: #000; }
+.home { background: #000; --waterfall-width: clamp(17rem, 34vw, 35rem); }
+.home main { position: relative; isolation: isolate; }
+.home main > .wrap {
+  width: auto;
+  max-width: var(--width);
+  margin-left: max(1.5rem, calc((100vw - var(--width)) / 2));
+  margin-right: var(--waterfall-width);
+}
+.home .hero { grid-template-columns: 1fr; }
+.waterfall-rail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--waterfall-width);
+  pointer-events: none;
+}
+.art-waterfall {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  border-radius: 0;
+  background: transparent;
+}
+.waterfall-rail .art-toggle { pointer-events: auto; }
+@media (max-width: 52rem) {
+  .home { --waterfall-width: clamp(4.75rem, 19vw, 10rem); }
+  .home main > .wrap { margin-left: 1rem; }
+  .home h1 { font-size: clamp(2.45rem, 9.5vw, 4.75rem); }
+  .waterfall-rail .art-toggle { bottom: 1rem; right: .35rem; max-width: calc(100% - .7rem); }
+}
+@media (max-width: 60rem) {
+  .home .card-grid { grid-template-columns: 1fr; }
+}
 .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .art-toggle { position: absolute; right: .65rem; bottom: .65rem; font-size: .75rem; padding: .2rem .5rem; color: var(--text); background: #0a0d12; border: 1px solid #607585; border-radius: .25rem; cursor: pointer; }
 
