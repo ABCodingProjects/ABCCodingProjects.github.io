@@ -139,5 +139,5 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 
 .hop-figure { position: relative; }
 @media (prefers-reduced-motion: reduce) {
-  .hop-figure button { display: none; }
+  .hop-figure button, .art-waterfall .waterfall-toggle, .art-waterfall canvas { display: none; }
 }
