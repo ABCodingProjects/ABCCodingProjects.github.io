@@ -59,47 +59,31 @@ function dot(ctx, x, y, r) {
   ctx.fill();
 }
 
-function waterfall(ctx, w, h, time) {
-  const x = w * 0.51;
-  const y = h * 0.81;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(1, 0.24);
-  // Create the gradient in the pool's flattened coordinate space.
-  const surface = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.38);
-  surface.addColorStop(0, "#314d5b80");
-  surface.addColorStop(0.62, "#192e3b72");
-  surface.addColorStop(1, "#0a151d00");
-  ctx.fillStyle = surface;
-  ctx.fillRect(-w * 0.4, -w * 0.4, w * 0.8, w * 0.8);
-  ctx.restore();
+const waterRandom = randomSequence(63448);
+const waterDroplets = Array.from({ length: 620 }, (_, index) => ({
+  phase: waterRandom(),
+  lane: (waterRandom() + waterRandom() + waterRandom()) / 3 - 0.5,
+  drift: (waterRandom() - 0.5) * 2,
+  speed: 0.67 + waterRandom() * 0.56,
+  size: 0.54 + waterRandom() * 0.88,
+  length: 1 + waterRandom() * 2.1,
+  color: index % 3 === 0 ? "#39baff" : "#1669d9"
+}));
 
-  for (const p of points) {
-    const duration = 0.8 + p.speed * 0.66;
-    const age = (p.phase * 2.8 + time) % 2.8;
-    const start = x + p.offset * w * 0.13;
-    const drift = Math.sin(p.depth * tau + age * 3.1) * w * (0.008 + p.speed * 0.016);
-    if (age < duration) {
-      const fall = age / duration;
-      const dropX = start + drift * (0.2 + fall);
-      const dropY = h * 0.12 + h * 0.69 * fall ** 1.55;
-      ctx.fillStyle = `rgba(143, 184, 203, ${0.18 + p.depth * 0.54})`;
-      ctx.beginPath();
-      ctx.ellipse(dropX, dropY, 0.45 + p.speed * 0.84, 0.8 + fall * (1.2 + p.depth * 2.4), -0.1 + p.offset * 0.36, 0, tau);
-      ctx.fill();
-    } else if (age < duration + 0.43) {
-      const splash = (age - duration) / 0.43;
-      ctx.fillStyle = `rgba(145, 190, 211, ${0.58 * (1 - splash)})`;
-      dot(ctx, start + drift + p.offset * w * 0.27 * splash, y - 0.27 * h * splash * (1 - splash) * (0.4 + p.depth), 0.6 + p.depth);
-    }
-  }
-
-  for (let i = 0; i < 4; i++) {
-    const ripple = (time * 0.86 + i * 0.25) % 1;
-    ctx.strokeStyle = `rgba(96, 144, 168, ${0.27 * (1 - ripple)})`;
+function waterfall(ctx, width, height, time) {
+  const streamWidth = Math.min(width * 0.32, height * 0.48);
+  const center = width * 0.5;
+  const fallDistance = height + 16;
+  for (const drop of waterDroplets) {
+    const age = (drop.phase + time * drop.speed) % 1;
+    const fall = age * (0.57 + 0.43 * age);
+    const sway = Math.sin(fall * 8 + drop.phase * 6.28) * streamWidth * 0.075;
+    const x = center + drop.lane * streamWidth * (0.8 + fall * 0.4) + sway * drop.drift;
+    const y = fall * fallDistance - 8;
+    ctx.fillStyle = drop.color;
     ctx.beginPath();
-    ctx.ellipse(x, y + ripple * 4, w * (0.04 + ripple * 0.29), h * (0.005 + ripple * 0.058), 0, 0, tau);
-    ctx.stroke();
+    ctx.ellipse(x, y, drop.size, drop.length * (0.65 + fall * 0.8), drop.drift * 0.075, 0, tau);
+    ctx.fill();
   }
 }
 
