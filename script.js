@@ -183,58 +183,76 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-function controller(ctx, w, h) {
+function controller(ctx, w, h, time) {
   const size = Math.min(w * 0.66, h * 1.01);
+  const outline = [[7, 20], [17, 8], [37, 6], [44, 11], [56, 11], [63, 6], [83, 8], [93, 20], [99, 43], [94, 51], [82, 49], [69, 36], [31, 36], [18, 49], [6, 51], [1, 43]];
   ctx.save();
   ctx.translate((w - size) / 2, h * 0.5 - size * 0.25);
   ctx.scale(size / 100, size / 100);
-  const outline = [[7, 20], [17, 8], [37, 6], [44, 11], [56, 11], [63, 6], [83, 8], [93, 20], [99, 43], [94, 51], [82, 49], [69, 36], [31, 36], [18, 49], [6, 51], [1, 43]];
-  function polygon(vertices) {
-    ctx.beginPath();
-    vertices.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
-    ctx.closePath();
-  }
   ctx.lineJoin = "bevel";
-  ctx.strokeStyle = "#f7ba7852";
-  ctx.lineWidth = 0.4;
-  polygon(outline.map(([x, y], i) => [x + (i % 2 ? 1.7 : -1.5), y + (i % 3 ? 1.5 : -1.8)]));
-  ctx.stroke();
-  polygon(outline);
-  ctx.fillStyle = "#2b211bb0";
-  ctx.fill();
-  ctx.strokeStyle = "#efb775";
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-  polygon([[22, 14], [28, 14], [28, 19], [33, 19], [33, 25], [28, 25], [28, 30], [22, 30], [22, 25], [17, 25], [17, 19], [22, 19]]);
-  ctx.stroke();
-  for (const [x, y] of [[76, 15], [82, 21], [76, 27], [70, 21]]) {
-    polygon([[x, y - 2.7], [x + 2.7, y], [x, y + 2.7], [x - 2.7, y]]);
+  ctx.lineCap = "round";
+
+  function pencil(vertices, start, duration, color, width, fill) {
+    const progress = Math.min(1, Math.max(0, (time - start) / duration));
+    if (!progress) return;
+    let length = 0;
+    ctx.beginPath();
+    for (let i = 0; i < vertices.length; i++) {
+      const [x, y] = vertices[i];
+      const [nextX, nextY] = vertices[(i + 1) % vertices.length];
+      length += Math.hypot(nextX - x, nextY - y);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    if (fill && progress === 1) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.setLineDash(progress < 1 ? [length * progress, length] : []);
     ctx.stroke();
   }
-  ctx.strokeStyle = "#efb77580";
-  ctx.strokeRect(43, 21, 4.2, 1.5);
-  ctx.strokeRect(53, 21, 4.2, 1.5);
+
+  pencil(outline, 0, 0.76, "#efb775", 0.7, "#2b211bb0");
+  const guide = outline.map(([x, y], i) => [x + (i % 2 ? 1.7 : -1.5), y + (i % 3 ? 1.5 : -1.8)]);
+  pencil(guide, 0.58, 0.95, "#f7ba7852", 0.4);
+
+  const dPad = [[22, 14], [28, 14], [28, 19], [33, 19], [33, 25], [28, 25], [28, 30], [22, 30], [22, 25], [17, 25], [17, 19], [22, 19]];
+  pencil(dPad, 0.68, 0.46, "#efb775", 0.7);
+  const buttons = [[76, 15], [82, 21], [76, 27], [70, 21]];
+  buttons.forEach(([x, y], i) => {
+    pencil([[x, y - 2.7], [x + 2.7, y], [x, y + 2.7], [x - 2.7, y]], 1.03 + i * 0.10, 0.21, "#efb775", 0.7);
+  });
+  [43, 53].forEach((x, i) => {
+    pencil([[x, 21], [x + 4.2, 21], [x + 4.2, 22.5], [x, 22.5]], 1.38 + i * 0.12, 0.2, "#efb77580", 0.7);
+  });
   ctx.restore();
 }
 
-function mountArt(art, draw, name) {
+function mountArt(art, draw, name, duration) {
   const canvas = art.querySelector("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const animated = Boolean(name && !art.closest(".card") && "IntersectionObserver" in window);
+  if (name && art.closest(".card")) duration = 4.5;
+  const timed = Number.isFinite(duration);
+  const animated = Boolean((name || timed) && "IntersectionObserver" in window);
   let w = 1;
   let h = 1;
   let frame = 0;
   let last = 0;
-  let time = 0.82;
+  let time = timed ? 0 : 0.82;
   let visible = false;
+  let started = false;
   let paused = false;
   let button;
 
   function paint() {
     ctx.clearRect(0, 0, w, h);
-    draw(ctx, w, h, time);
+    const still = timed && (!animated || !started || motion.matches);
+    draw(ctx, w, h, still ? duration : time);
   }
 
   function resize() {
@@ -248,15 +266,17 @@ function mountArt(art, draw, name) {
   }
 
   function tick(now) {
-    if (last) time += Math.min((now - last) / 1000, 0.05);
+    if (last) time = Math.min(time + Math.min((now - last) / 1000, 0.05), duration);
     last = now;
     paint();
-    frame = requestAnimationFrame(tick);
+    if (time < duration) frame = requestAnimationFrame(tick);
+    else frame = 0;
   }
 
   function sync() {
-    button.hidden = motion.matches;
-    if (visible && !document.hidden && !motion.matches && !paused) {
+    if (button) button.hidden = motion.matches;
+    if (visible && !document.hidden && !motion.matches && !paused && time < duration) {
+      started = true;
       if (!frame) frame = requestAnimationFrame(tick);
     } else {
       cancelAnimationFrame(frame);
@@ -271,17 +291,19 @@ function mountArt(art, draw, name) {
   else window.addEventListener("resize", resize);
   if (!animated) return;
 
-  art.removeAttribute("aria-hidden");
-  button = document.createElement("button");
-  button.className = "art-toggle";
-  button.type = "button";
-  button.textContent = "Pause " + name;
-  art.append(button);
-  button.addEventListener("click", () => {
-    paused = !paused;
-    button.textContent = (paused ? "Play " : "Pause ") + name;
-    sync();
-  });
+  if (!timed) {
+    art.removeAttribute("aria-hidden");
+    button = document.createElement("button");
+    button.className = "art-toggle";
+    button.type = "button";
+    button.textContent = "Pause " + name;
+    art.append(button);
+    button.addEventListener("click", () => {
+      paused = !paused;
+      button.textContent = (paused ? "Play " : "Pause ") + name;
+      sync();
+    });
+  }
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();
@@ -291,12 +313,12 @@ function mountArt(art, draw, name) {
   sync();
 }
 
-for (const [selector, draw, name] of [
+for (const [selector, draw, name, duration = Infinity] of [
   [".art-waterfall", waterfall, "waterfall"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", controller],
+  [".art-studios", controller, null, 1.75],
   [".art-signal", signalLine]
 ]) {
-  document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
+  document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name, duration));
 }
