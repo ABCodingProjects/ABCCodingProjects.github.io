@@ -201,111 +201,113 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-const blueprintPath = [
-  [-37, 16], [-37, -20], [-26, -31], [-13, -31], [-13, -41],
-  [15, -41], [15, -31], [31, -31], [42, -20], [42, 11],
-  [31, 23], [16, 23], [16, 35], [-15, 35], [-15, 25], [-28, 25], [-37, 16]
-];
-const blueprintLengths = blueprintPath.slice(1).map(([x, y], i) => {
-  const [previousX, previousY] = blueprintPath[i];
-  return Math.hypot(x - previousX, y - previousY);
-});
-const blueprintDistance = blueprintLengths.reduce((sum, length) => sum + length, 0);
+const studioCode = [
+  "// Dachshund Dash",
+  "const GRAVITY = 980;",
+  "const HOP = -325;",
+  "const PACE = 180;",
+  "",
+  "function startRun() {",
+  "  player.reset();",
+  "  course.reset();",
+  "  score = 0;",
+  "}",
+  "",
+  "function hop() {",
+  "  if (player.grounded) {",
+  "    player.vy = HOP;",
+  "    player.grounded = false;",
+  "  }",
+  "}",
+  "",
+  "function tick(dt) {",
+  "  player.vy += GRAVITY * dt;",
+  "  player.y += player.vy * dt;",
+  "  floor.catch(player);",
+  "",
+  "  for (const hurdle of course) {",
+  "    hurdle.x -= PACE * dt;",
+  "    if (player.touches(hurdle)) {",
+  "      return endRun(score);",
+  "    }",
+  "    if (player.cleared(hurdle)) {",
+  "      score += hurdle.markPassed();",
+  "    }",
+  "  }",
+  "",
+  "  course.spawnAhead();",
+  "  hud.drawScore(score);",
+  "}",
+  "",
+  "function endRun(score) {",
+  "  best = Math.max(best, score);",
+  "  screen.showResults(score, best);",
+  "}",
+  ""
+].map(line => line.split(/(\/\/.*|\b(?:const|function|if|for|of|return|false)\b|\b\d+\b)/).map((token, i) => ({
+  token,
+  color: i % 2 === 0 ? "#ead9c5" : token.startsWith("//") ? "#af9478" : "#ffc486"
+})));
 
-function traceBlueprint(ctx, progress) {
-  let remaining = blueprintDistance * progress;
-  let [x, y] = blueprintPath[0];
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  for (let i = 0; i < blueprintLengths.length && remaining > 0; i++) {
-    const [nextX, nextY] = blueprintPath[i + 1];
-    const ratio = Math.min(1, remaining / blueprintLengths[i]);
-    x += (nextX - x) * ratio;
-    y += (nextY - y) * ratio;
-    ctx.lineTo(x, y);
-    remaining -= blueprintLengths[i];
-  }
-  return [x, y];
-}
+function drawStudioEditor(ctx, w, h, time) {
+  const inset = Math.max(9, Math.min(w, h) * 0.075);
+  const width = w - inset * 2;
+  const height = h - inset * 2;
+  const header = Math.min(29, Math.max(20, h * 0.13));
+  const fontSize = Math.min(15, Math.max(8, width * 0.038));
+  const rowHeight = fontSize * 1.65;
+  const top = inset + header;
+  const bottom = inset + height;
+  const scroll = time * 0.78;
+  const start = Math.floor(scroll);
+  const offset = (scroll - start) * rowHeight;
+  const highlight = top + (bottom - top) * 0.47;
 
-function drawBlueprint(ctx, w, h, time) {
-  const cycle = (time / 6.2) % 1;
-  const base = Math.min(w * 0.68, h * 0.84) / 100;
-  const zoom = 2 ** cycle;
-
-  for (let level = 2; level >= -4; level--) {
-    const zoomLevel = zoom * 2 ** level;
-    if (zoomLevel < 0.13 || zoomLevel >= 3.3) continue;
-    const scale = base * zoomLevel;
-    const opacity = Math.min(1, (zoomLevel - 0.13) * 8, (3.3 - zoomLevel) * 0.65);
-    ctx.save();
-    ctx.translate(w * 0.5, h * 0.51);
-    ctx.scale(scale, scale);
-    ctx.globalAlpha = opacity;
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 0.75 / scale;
-    ctx.strokeStyle = "#61bdeb75";
-
-    traceBlueprint(ctx, 1);
-    ctx.stroke();
-    ctx.strokeRect(-47, -46, 94, 92);
-    ctx.strokeStyle = "#5eaedb48";
-    ctx.setLineDash([1.8, 2.1]);
-    ctx.beginPath();
-    ctx.moveTo(-48, 0);
-    ctx.lineTo(48, 0);
-    ctx.moveTo(0, -48);
-    ctx.lineTo(0, 48);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = "#8bdcff83";
-    for (const [x, y] of [[-31, -19], [34, -19], [-31, 14], [34, 14]]) {
-      ctx.beginPath();
-      ctx.arc(x, y, 1.45, 0, tau);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(-45, -52);
-    ctx.lineTo(45, -52);
-    ctx.moveTo(-45, -54);
-    ctx.lineTo(-45, -50);
-    ctx.moveTo(45, -54);
-    ctx.lineTo(45, -50);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  const scale = base * zoom;
   ctx.save();
-  ctx.translate(w * 0.5, h * 0.51);
-  ctx.scale(scale, scale);
-  ctx.globalAlpha = Math.min(1, cycle * 12 + 0.1, (1 - cycle) * 10);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  const [x, y] = traceBlueprint(ctx, Math.min(1, cycle * 1.15));
-  ctx.lineWidth = 1.7 / scale;
-  ctx.strokeStyle = "#a2e9ff";
-  ctx.shadowColor = "#51c9ff";
-  ctx.shadowBlur = 7;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  ctx.translate(x, y);
-  ctx.rotate(0.53);
-  const brushScale = 1 / zoom;
-  ctx.scale(brushScale, brushScale);
-  ctx.fillStyle = "#f1bb81";
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(-2.6, -7);
-  ctx.lineTo(2.6, -7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#d6effb";
-  ctx.fillRect(-2.1, -10.5, 4.2, 3.8);
-  ctx.fillStyle = "#83d0f2";
-  ctx.fillRect(-1.4, -25, 2.8, 14.5);
+  ctx.roundRect(inset, inset, width, height, 5);
+  ctx.clip();
+  ctx.fillStyle = "#101014";
+  ctx.fillRect(inset, inset, width, height);
+  ctx.fillStyle = "#231c18";
+  ctx.fillRect(inset, inset, width, header);
+  ctx.fillStyle = "#a4764c65";
+  ctx.fillRect(inset, top - 1, width, 1);
+  ctx.font = "500 " + (fontSize * 0.9) + "px ui-monospace, Consolas, monospace";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f5c995";
+  dot(ctx, inset + 10, inset + header / 2, 2);
+  ctx.fillText("dash.js", inset + 19, inset + header / 2);
+
+  ctx.beginPath();
+  ctx.rect(inset, top, width, height - header);
+  ctx.clip();
+  ctx.font = fontSize + "px ui-monospace, Consolas, monospace";
+  for (let i = 0; i <= (bottom - top) / rowHeight + 1; i++) {
+    const line = (start + i) % studioCode.length;
+    const y = top + (i + 0.5) * rowHeight - offset;
+    const fade = Math.max(0, Math.min(1, (y - top) / rowHeight, (bottom - y) / rowHeight));
+    const emphasis = Math.max(0, 1 - Math.abs(y - highlight) / rowHeight);
+    ctx.globalAlpha = fade;
+    if (emphasis > 0) {
+      ctx.fillStyle = "rgba(220, 145, 76, " + (emphasis * 0.17) + ")";
+      ctx.fillRect(inset, y - rowHeight / 2, width, rowHeight);
+    }
+    ctx.fillStyle = "#a68b70";
+    ctx.fillText(String(line + 1).padStart(2, "0"), inset + fontSize * 0.65, y);
+    let x = inset + fontSize * 2.65;
+    for (const { token, color } of studioCode[line]) {
+      ctx.fillStyle = color;
+      ctx.fillText(token, x, y);
+      x += ctx.measureText(token).width;
+    }
+  }
   ctx.restore();
+
+  ctx.strokeStyle = "#a4764c75";
+  ctx.beginPath();
+  ctx.roundRect(inset + 0.5, inset + 0.5, width - 1, height - 1, 5);
+  ctx.stroke();
 }
 
 function mountArt(art, draw, name) {
@@ -397,7 +399,7 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", drawBlueprint, "blueprint"],
+  [".art-studios", drawStudioEditor, "code scroll"],
   [".art-signal", signalChart, "chart"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
