@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A quick table tennis game from Smokey Hollow Studios.">
+<title>Table Rally · Smokey Hollow Studios</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f7eddf; background: #12100e; --muted: #c9bbac; --line: #514332; --amber: #ffc878; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--amber); }
+main { width: min(45rem, calc(100% - 1.5rem)); margin: 0 auto; padding: 1rem 0 2rem; }
+header, .settings, .score, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+header p, h1, .settings p, .score p, .tips { margin: 0; }
+header p { color: var(--muted); font-size: .82rem; }
+h1 { font-size: clamp(2.3rem, 7vw, 4rem); letter-spacing: -.07em; line-height: 1; margin: .85rem 0; }
+.settings { margin: 1rem 0 .8rem; }
+.settings p, .tips { font-size: .86rem; color: var(--muted); }
+.levels { display: flex; flex-wrap: wrap; gap: .28rem; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: .4rem; padding: .45rem .75rem; background: #241e17; color: #f7eddf; }
+button[aria-pressed=true], .primary { background: var(--amber); color: #25190e; border-color: var(--amber); font-weight: 700; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.score { padding: .4rem .75rem; background: #211b15; border: 1px solid var(--line); border-radius: .6rem .6rem 0 0; }
+.score p { display: flex; align-items: baseline; gap: .38rem; font-size: .78rem; color: var(--muted); }
+.score strong { color: #f7eddf; font-variant-numeric: tabular-nums; font-size: 1.5rem; }
+.stage { position: relative; border: 1px solid var(--line); border-top: 0; background: #151513; border-radius: 0 0 .6rem .6rem; overflow: hidden; }
+canvas { display: block; width: 100%; height: clamp(16rem, 50svh, 28rem); touch-action: none; cursor: crosshair; outline-offset: -4px; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: 1rem; text-align: center; background: #141310aa; }
+.overlay[hidden] { display: none; }
+.overlay h2 { font-size: clamp(1.65rem, 5vw, 2.6rem); margin: 0; letter-spacing: -.045em; }
+.overlay p { color: #e5d8c8; margin: .45rem 0 .9rem; max-width: 29ch; }
+.actions { margin-top: .65rem; }
+.tips { flex: 1 1 15rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+<header><p>Smokey Hollow Studios</p><a href="../" id="back">Back to Studios</a></header>
+<h1>Table Rally</h1>
+<div class="settings">
+  <div class="levels" role="group" aria-label="Difficulty">
+    <button type="button" data-level="easy" aria-pressed="false">Easy</button>
+    <button type="button" data-level="normal" aria-pressed="true">Normal</button>
+    <button type="button" data-level="hard" aria-pressed="false">Hard</button>
+  </div>
+  <p>First to 7 points</p>
+</div>
+<div class="score" aria-label="Score">
+  <p>You <strong id="you">0</strong></p>
+  <p>Best rally <strong id="best">0</strong></p>
+  <p>Computer <strong id="cpu">0</strong></p>
+</div>
+<div class="stage">
+  <canvas id="court" tabindex="0" aria-label="Table tennis court" aria-describedby="tips"></canvas>
+  <div class="overlay" id="overlay">
+    <h2 id="message">Ready to rally?</h2>
+    <p id="detail">Slide your paddle to meet the ball. Hit with the edge of the paddle to send it wide.</p>
+    <button class="primary" id="play" type="button">Start match</button>
+  </div>
+</div>
+<div class="actions">
+  <p class="tips" id="tips">Move the mouse, drag, or use ← and →. Press Space to pause.</p>
+  <button type="button" id="pause" disabled>Pause</button>
+</div>
+<p class="visually-hidden" id="announcement" role="status"></p>
+</main>
+<script>
+const court = document.querySelector("#court");
+const ctx = court.getContext("2d");
+const levelButtons = [...document.querySelectorAll("[data-level]")];
+const overlay = document.querySelector("#overlay");
+const play = document.querySelector("#play");
+const pause = document.querySelector("#pause");
+const message = document.querySelector("#message");
+const detail = document.querySelector("#detail");
+const announcement = document.querySelector("#announcement");
+const scoreNodes = ["#you", "#cpu"].map(selector => document.querySelector(selector));
+const bestNode = document.querySelector("#best");
+const levels = {
+  easy: { pace: 0.47, tracking: 0.52, reaction: 0.29, error: 0.19, aim: 0.35, paddle: 0.27 },
+  normal: { pace: 0.66, tracking: 0.85, reaction: 0.16, error: 0.12, aim: 0.65, paddle: 0.225 },
+  hard: { pace: 0.83, tracking: 1.22, reaction: 0.08, error: 0.075, aim: 0.9, paddle: 0.185 }
+};
+const near = 0.9;
+const far = 0.1;
+const winningScore = 7;
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const keys = new Set();
+const ball = { x: 0.5, y: 0.5, vx: 0, vy: 0 };
+const score = [0, 0];
+let remaining = 0;
+let mode = "ready";
+let selected = "normal";
+let player = 0.5;
+let computer = 0.5;
+let target = 0.5;
+let rethink = 0;
+let streak = 0;
+let best = 0;
+let w = 1;
+let h = 1;
+let frame = 0;
+let previous = 0;
+let pointText = "";
+try { best = Math.max(0, Number(localStorage.getItem("table-rally-best")) || 0); } catch {}
+bestNode.textContent = best;
+if (location.protocol === "file:") document.querySelector("#back").href = "Smokey%20Hollow%20Labs.html#/studios";
+
+function screenX(x, depth) { return w * (0.5 + (x - 0.5) * (0.65 + depth * 0.24)); }
+function screenY(depth) { return h * (0.12 + 0.77 * depth); }
+
+function positionFromPointer(event) {
+  const rect = court.getBoundingClientRect();
+  player = clamp(0.5 + ((event.clientX - rect.left) / rect.width - 0.5) / (0.65 + near * 0.24), 0, 1);
+  if (mode !== "live") draw();
+}
+court.addEventListener("pointermove", positionFromPointer);
+court.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "mouse") court.setPointerCapture(event.pointerId);
+  positionFromPointer(event);
+});
+
+for (const button of levelButtons) {
+  button.addEventListener("click", () => {
+    selected = button.dataset.level;
+    for (const option of levelButtons) option.setAttribute("aria-pressed", String(option === button));
+    draw();
+  });
+}
+
+function writeScore() {
+  score.forEach((points, i) => { scoreNodes[i].textContent = points; });
+  bestNode.textContent = best;
+}
+function beginPoint() {
+  ball.x = 0.47 + Math.random() * 0.06;
+  ball.y = 0.47;
+  ball.vy = levels[selected].pace;
+  ball.vx = (Math.random() - 0.5) * 0.2;
+  computer = 0.5;
+  target = 0.5;
+  remaining = 0.85;
+  rethink = 0;
+  streak = 0;
+}
+function showOverlay(title, text, action) {
+  message.textContent = title;
+  detail.textContent = text;
+  play.textContent = action;
+  overlay.hidden = false;
+  pause.disabled = true;
+  if (title !== "Ready to rally?") play.focus({ preventScroll: true });
+}
+function start() {
+  if (mode !== "paused") {
+    score.fill(0);
+    writeScore();
+    pointText = "Get ready";
+    beginPoint();
+  }
+  mode = "live";
+  overlay.hidden = true;
+  pause.disabled = false;
+  for (const button of levelButtons) button.disabled = true;
+  court.focus({ preventScroll: true });
+  resumeFrames();
+}
+function pauseGame() {
+  if (mode !== "live") return;
+  mode = "paused";
+  keys.clear();
+  stopFrames();
+  showOverlay("Paused", "Your match is right where you left it.", "Resume");
+}
+play.addEventListener("click", start);
+pause.addEventListener("click", pauseGame);
+window.addEventListener("blur", pauseGame);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+window.addEventListener("keydown", event => {
+  if (mode === "live" && ["ArrowLeft", "ArrowRight", "a", "d"].includes(event.key)) {
+    event.preventDefault();
+    keys.add(event.key);
+  }
+  if (mode === "live" && event.code === "Space" && event.target === court) {
+    event.preventDefault();
+    pauseGame();
+  }
+});
+window.addEventListener("keyup", event => keys.delete(event.key));
+
+function point(winner) {
+  score[winner]++;
+  writeScore();
+  pointText = winner === 0 ? "Your point" : "Computer point";
+  announcement.textContent = pointText + ". You " + score[0] + ", computer " + score[1] + ".";
+  if (score[winner] === winningScore) {
+    mode = "finished";
+    for (const button of levelButtons) button.disabled = false;
+    keys.clear();
+    showOverlay(winner === 0 ? "You win!" : "Computer wins", score[0] + "–" + score[1] + " · Best rally " + best, "Play again");
+    return;
+  }
+  beginPoint();
+}
+
+function step(dt) {
+  const direction = Number(keys.has("ArrowRight") || keys.has("d")) - Number(keys.has("ArrowLeft") || keys.has("a"));
+  player = clamp(player + direction * dt * 1.45, 0, 1);
+  if (remaining > 0) {
+    remaining -= dt;
+    return;
+  }
+
+  const difficulty = levels[selected];
+  rethink -= dt;
+  if (rethink <= 0) {
+    rethink = difficulty.reaction;
+    const arrival = (far - ball.y) / ball.vy;
+    target = ball.vy < 0 ? clamp(ball.x + ball.vx * arrival + (Math.random() - 0.5) * difficulty.error, 0, 1) : 0.5;
+  }
+  computer += clamp(target - computer, -difficulty.tracking * dt, difficulty.tracking * dt);
+
+  const end = ball.vy > 0 ? near : far;
+  const previousY = ball.y;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  if (ball.x < 0 || ball.x > 1) {
+    point(ball.vy > 0 ? 0 : 1);
+    return;
+  }
+
+  if ((previousY - end) * (ball.y - end) > 0) return;
+  const nearSide = ball.vy > 0;
+  const paddleCenter = nearSide ? player : computer;
+  const halfWidth = (nearSide ? difficulty.paddle : 0.21) / 2;
+  const impact = (ball.x - paddleCenter) / halfWidth;
+  if (Math.abs(impact) > 1.10) {
+    point(nearSide ? 1 : 0);
+    return;
+  }
+
+  if (nearSide) {
+    streak++;
+    if (streak > best) {
+      best = streak;
+      bestNode.textContent = best;
+      try { localStorage.setItem("table-rally-best", String(best)); } catch {}
+    }
+  }
+  const speed = difficulty.pace * (1 + Math.min(streak, 11) * 0.043);
+  const destination = nearSide
+    ? clamp(ball.x + impact * 0.53, 0.045, 0.955)
+    : clamp(0.5 + (Math.random() - 0.5) * difficulty.aim, 0.055, 0.945);
+  ball.x = clamp(ball.x, 0.001, 0.999);
+  ball.y = end + (nearSide ? -0.001 : 0.001);
+  ball.vy = nearSide ? -speed : speed;
+  ball.vx = (destination - ball.x) * speed / (near - far);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, w, h);
+  const felt = ctx.createLinearGradient(0, screenY(0), 0, screenY(1));
+  felt.addColorStop(0, "#17493f");
+  felt.addColorStop(1, "#286657");
+  ctx.beginPath();
+  ctx.moveTo(screenX(0, 0), screenY(0));
+  ctx.lineTo(screenX(1, 0), screenY(0));
+  ctx.lineTo(screenX(1, 1), screenY(1));
+  ctx.lineTo(screenX(0, 1), screenY(1));
+  ctx.closePath();
+  ctx.fillStyle = felt;
+  ctx.fill();
+  ctx.strokeStyle = "#b6cbb3";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(screenX(0.5, 0), screenY(0));
+  ctx.lineTo(screenX(0.5, 1), screenY(1));
+  ctx.moveTo(screenX(0, 0.5) - 4, screenY(0.5));
+  ctx.lineTo(screenX(1, 0.5) + 4, screenY(0.5));
+  ctx.strokeStyle = "#b6cbb384";
+  ctx.stroke();
+
+  function paddle(x, depth, width, color) {
+    const x1 = screenX(x - width / 2, depth);
+    const x2 = screenX(x + width / 2, depth);
+    ctx.beginPath();
+    ctx.roundRect(x1, screenY(depth) - 4, x2 - x1, 8, 4);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  paddle(computer, far, 0.21, "#eb9280");
+  paddle(player, near, levels[selected].paddle, "#ffc878");
+  ctx.beginPath();
+  ctx.arc(screenX(ball.x, ball.y), screenY(ball.y), 4.2 + ball.y * 1.7, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff8d8";
+  ctx.fill();
+
+  if (mode === "live" && remaining > 0) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 " + Math.min(17, w * 0.045) + "px system-ui";
+    ctx.fillStyle = "#fff8d8";
+    ctx.fillText(pointText, w * 0.5, h * 0.045 + 5);
+  }
+}
+function resize() {
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  w = court.clientWidth;
+  h = court.clientHeight;
+  court.width = Math.round(w * scale);
+  court.height = Math.round(h * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  draw();
+}
+function tick(now) {
+  const dt = Math.min((now - previous) / 1000, 0.032);
+  previous = now;
+  step(dt);
+  draw();
+  frame = mode === "live" ? requestAnimationFrame(tick) : 0;
+}
+function resumeFrames() {
+  if (frame) return;
+  previous = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+function stopFrames() {
+  cancelAnimationFrame(frame);
+  frame = 0;
+}
+new ResizeObserver(resize).observe(court);
+resize();
+</script>
+</body>
+</html>
