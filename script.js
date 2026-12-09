@@ -60,7 +60,7 @@ const waterDroplets = Array.from({ length: 620 }, (_, index) => ({
 }));
 
 function waterfall(ctx, width, height, time) {
-  const streamWidth = Math.min(width * 0.65, height * 0.48);
+  const streamWidth = Math.min(width * 0.73, height * 0.48);
   const center = width * 0.5;
   const landing = height * 0.94;
   const fallDistance = landing + 8;
@@ -201,104 +201,131 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-const landscapeStrokes = [
-  { color: "#f8c791", fill: "#64413244", points: [[6, 68], [24, 41], [35, 49], [52, 18], [73, 56], [83, 36], [96, 62]] },
-  { color: "#edab73", fill: "#83574346", points: [[6, 68], [24, 41], [32, 61], [52, 18], [57, 61], [73, 56], [83, 36], [86, 60], [96, 62]] },
-  { color: "#f19e76", fill: "#995b4944", points: [[6, 77], [26, 63], [40, 72], [62, 57], [79, 66], [96, 59]] },
-  { color: "#d78368", fill: "#9750444a", points: [[6, 83], [28, 77], [44, 81], [68, 70], [82, 77], [96, 71]] }
-].map((stroke, i) => {
-  const lengths = stroke.points.slice(1).map(([x, y], index) => {
-    const [previousX, previousY] = stroke.points[index];
-    return Math.hypot(x - previousX, y - previousY);
-  });
-  return { ...stroke, lengths, distance: lengths.reduce((sum, distance) => sum + distance, 0), start: i * 0.86 };
+const blueprintPath = [
+  [-37, 16], [-37, -20], [-26, -31], [-13, -31], [-13, -41],
+  [15, -41], [15, -31], [31, -31], [42, -20], [42, 11],
+  [31, 23], [16, 23], [16, 35], [-15, 35], [-15, 25], [-28, 25], [-37, 16]
+];
+const blueprintLengths = blueprintPath.slice(1).map(([x, y], i) => {
+  const [previousX, previousY] = blueprintPath[i];
+  return Math.hypot(x - previousX, y - previousY);
 });
+const blueprintDistance = blueprintLengths.reduce((sum, length) => sum + length, 0);
 
-function paintLandscape(ctx, w, h, time) {
-  const size = Math.min(w * 0.81, h * 0.87);
-  ctx.save();
-  ctx.translate((w - size) / 2, (h - size) / 2);
-  ctx.scale(size / 100, size / 100);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
+function traceBlueprint(ctx, progress) {
+  let remaining = blueprintDistance * progress;
+  let [x, y] = blueprintPath[0];
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 0; i < blueprintLengths.length && remaining > 0; i++) {
+    const [nextX, nextY] = blueprintPath[i + 1];
+    const ratio = Math.min(1, remaining / blueprintLengths[i]);
+    x += (nextX - x) * ratio;
+    y += (nextY - y) * ratio;
+    ctx.lineTo(x, y);
+    remaining -= blueprintLengths[i];
+  }
+  return [x, y];
+}
 
-  ctx.fillStyle = "#deb17a45";
-  dot(ctx, 72, 24, 6.3);
-  ctx.fillStyle = "#efbd8c";
-  dot(ctx, 72, 24, 3.75);
+function drawBlueprint(ctx, w, h, time) {
+  const cycle = (time / 6.2) % 1;
+  const base = Math.min(w * 0.68, h * 0.84) / 100;
+  const zoom = 2 ** cycle;
 
-  let tip;
-  for (const { points, color, fill, lengths, distance, start } of landscapeStrokes) {
-    const progress = Math.min(1, Math.max(0, (time - start) / 0.89));
-    if (!progress) continue;
-    const [firstX, firstY] = points[0];
-    ctx.beginPath();
-    ctx.moveTo(firstX, firstY);
-    let remaining = distance * progress;
-    for (let i = 0; i < lengths.length; i++) {
-      const [x, y] = points[i];
-      const [nextX, nextY] = points[i + 1];
-      const portion = Math.min(1, remaining / lengths[i]);
-      tip = [x + (nextX - x) * portion, y + (nextY - y) * portion];
-      ctx.lineTo(tip[0], tip[1]);
-      remaining -= lengths[i];
-      if (remaining <= 0) break;
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 0.9;
+  for (let level = 2; level >= -4; level--) {
+    const zoomLevel = zoom * 2 ** level;
+    if (zoomLevel < 0.13 || zoomLevel >= 3.3) continue;
+    const scale = base * zoomLevel;
+    const opacity = Math.min(1, (zoomLevel - 0.13) * 8, (3.3 - zoomLevel) * 0.65);
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.51);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = opacity;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 0.75 / scale;
+    ctx.strokeStyle = "#61bdeb75";
+
+    traceBlueprint(ctx, 1);
     ctx.stroke();
-    if (progress === 1) {
-      ctx.lineTo(points.at(-1)[0], 89);
-      ctx.lineTo(firstX, 89);
-      ctx.closePath();
-      ctx.fillStyle = fill;
-      ctx.fill();
+    ctx.strokeRect(-47, -46, 94, 92);
+    ctx.strokeStyle = "#5eaedb48";
+    ctx.setLineDash([1.8, 2.1]);
+    ctx.beginPath();
+    ctx.moveTo(-48, 0);
+    ctx.lineTo(48, 0);
+    ctx.moveTo(0, -48);
+    ctx.lineTo(0, 48);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#8bdcff83";
+    for (const [x, y] of [[-31, -19], [34, -19], [-31, 14], [34, 14]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.45, 0, tau);
+      ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.moveTo(-45, -52);
+    ctx.lineTo(45, -52);
+    ctx.moveTo(-45, -54);
+    ctx.lineTo(-45, -50);
+    ctx.moveTo(45, -54);
+    ctx.lineTo(45, -50);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  const [x, y] = tip ?? landscapeStrokes[0].points[0];
+  const scale = base * zoom;
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.51);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = Math.min(1, cycle * 12 + 0.1, (1 - cycle) * 10);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const [x, y] = traceBlueprint(ctx, Math.min(1, cycle * 1.15));
+  ctx.lineWidth = 1.7 / scale;
+  ctx.strokeStyle = "#a2e9ff";
+  ctx.shadowColor = "#51c9ff";
+  ctx.shadowBlur = 7;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
   ctx.translate(x, y);
-  ctx.rotate(-Math.PI / 5.5);
-  ctx.fillStyle = "#e5ab72";
+  ctx.rotate(0.53);
+  const brushScale = 1 / zoom;
+  ctx.scale(brushScale, brushScale);
+  ctx.fillStyle = "#f1bb81";
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(3, -7);
-  ctx.lineTo(7, -7);
-  ctx.lineTo(6, -3);
+  ctx.lineTo(-2.6, -7);
+  ctx.lineTo(2.6, -7);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#fbdbb8";
-  ctx.fillRect(3, -11, 4, 4);
-  ctx.fillStyle = "#9c6653";
-  ctx.fillRect(3.7, -26, 2.6, 15);
+  ctx.fillStyle = "#d6effb";
+  ctx.fillRect(-2.1, -10.5, 4.2, 3.8);
+  ctx.fillStyle = "#83d0f2";
+  ctx.fillRect(-1.4, -25, 2.8, 14.5);
   ctx.restore();
 }
 
-function mountArt(art, draw, name, duration) {
+function mountArt(art, draw, name) {
   const canvas = art.querySelector("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   const card = art.closest(".card");
-  const landscapeCard = card && draw === paintLandscape;
-  const sharedChart = card && draw === signalChart;
-  if (name && card && !sharedChart) duration = 4.5;
-  const timed = Number.isFinite(duration);
-  const animated = Boolean((name || timed) && "IntersectionObserver" in window);
   let w = 1;
   let h = 1;
   let frame = 0;
   let last = 0;
-  let time = timed ? 0 : 0.82;
+  let time = 0.82;
   let visible = false;
-  let started = false;
   let paused = false;
   let button;
 
   function paint() {
     ctx.clearRect(0, 0, w, h);
-    const still = timed && (!animated || !started || motion.matches);
-    draw(ctx, w, h, still ? duration : time);
+    draw(ctx, w, h, motion.matches ? 0.82 : time);
   }
 
   function resize() {
@@ -312,17 +339,15 @@ function mountArt(art, draw, name, duration) {
   }
 
   function tick(now) {
-    if (last) time = Math.min(time + Math.min((now - last) / 1000, 0.05), duration);
+    if (last) time += Math.min((now - last) / 1000, 0.05);
     last = now;
     paint();
-    if (time < duration) frame = requestAnimationFrame(tick);
-    else frame = 0;
+    frame = requestAnimationFrame(tick);
   }
 
   function sync() {
     if (button) button.hidden = motion.matches;
-    if (visible && !document.hidden && !motion.matches && !paused && time < duration) {
-      started = true;
+    if (visible && !document.hidden && !motion.matches && !paused) {
       if (!frame) frame = requestAnimationFrame(tick);
     } else {
       cancelAnimationFrame(frame);
@@ -335,9 +360,14 @@ function mountArt(art, draw, name, duration) {
   resize();
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(art);
   else window.addEventListener("resize", resize);
-  if (!animated) return;
+  if (!("IntersectionObserver" in window)) return;
 
-  if (!timed && !card) {
+  if (card) {
+    document.addEventListener("homepage-motion", event => {
+      paused = event.detail;
+      sync();
+    });
+  } else {
     art.removeAttribute("aria-hidden");
     button = document.createElement("button");
     button.className = "art-toggle";
@@ -353,37 +383,22 @@ function mountArt(art, draw, name, duration) {
       sync();
     });
   }
-  if (sharedChart) {
-    document.addEventListener("homepage-motion", event => {
-      paused = event.detail;
-      sync();
-    });
-  }
+
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting && (!landscapeCard || entry.intersectionRatio >= 0.55);
+    visible = entry.isIntersecting;
     sync();
-  }, { threshold: landscapeCard ? [0, 0.55] : 0.15 }).observe(art);
-  if (landscapeCard) {
-    const replay = () => {
-      if (motion.matches) return;
-      time = 0;
-      last = 0;
-      sync();
-    };
-    card.addEventListener("pointerenter", replay);
-    card.addEventListener("focus", replay);
-  }
+  }, { threshold: 0.15 }).observe(art);
   motion.addEventListener("change", sync);
   document.addEventListener("visibilitychange", sync);
   sync();
 }
 
-for (const [selector, draw, name, duration = Infinity] of [
+for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", paintLandscape, null, 3.65],
+  [".art-studios", drawBlueprint, "blueprint"],
   [".art-signal", signalChart, "chart"]
 ]) {
-  document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name, duration));
+  document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
 }

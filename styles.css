@@ -121,6 +121,7 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   .card .art { min-height: 10rem; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .art-toggle { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
