@@ -108,27 +108,6 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .art-toggle { position: absolute; right: .65rem; bottom: .65rem; font-size: .75rem; padding: .2rem .5rem; color: var(--text); background: #0a0d12; border: 1px solid #607585; border-radius: .25rem; cursor: pointer; }
 
-.signal-bars {
-  position: absolute;
-  inset: 57% 11% 12%;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 3%;
-  border-bottom: 1px solid #80e1f55c;
-}
-.signal-bars i {
-  flex: 1;
-  height: var(--height);
-  background: linear-gradient(#66d9efbf, #257c9466);
-  border-top: 1px solid #a7edf9;
-  transform-origin: bottom;
-}
-.has-entered .signal-line { animation: signal-draw 1.65s linear both; }
-.has-entered .signal-bars i { animation: signal-column .52s ease-out var(--delay) both; }
-@keyframes signal-draw { from { clip-path: inset(0 90% 0 0); } to { clip-path: inset(0); } }
-@keyframes signal-column { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
-
 @media (max-width: 45rem) {
   .wrap { width: calc(100% - 2rem); }
   .hero { grid-template-columns: 1fr; gap: 1.75rem; }

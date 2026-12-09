@@ -25,18 +25,6 @@ document.querySelector(".site-header").addEventListener("keydown", event => {
 mobile.addEventListener("change", syncMenu);
 syncMenu();
 
-if ("IntersectionObserver" in window) {
-  const signal = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("has-entered");
-        signal.unobserve(entry.target);
-      }
-    }
-  }, { threshold: 0.4 });
-  document.querySelectorAll(".art-signal").forEach(art => signal.observe(art));
-}
-
 function randomSequence(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -77,7 +65,7 @@ function waterfall(ctx, width, height, time) {
   const landing = height * 0.94;
   const fallDistance = landing + 8;
   for (const drop of waterDroplets) {
-    const age = (drop.phase * 1.18 + time * drop.speed) % 1.18;
+    const age = (drop.phase * 1.18 + time * drop.speed * 0.65) % 1.18;
     const progress = Math.min(age, 1);
     const fall = progress * (0.57 + 0.43 * progress);
     const sway = Math.sin(fall * 8 + drop.phase * 6.28) * streamWidth * 0.075;
@@ -100,27 +88,57 @@ function waterfall(ctx, width, height, time) {
   }
 }
 
-function signalLine(ctx, w, h) {
-  const coordinates = [
-    [0.12, 0.53], [0.20, 0.43], [0.29, 0.47], [0.39, 0.32],
-    [0.48, 0.39], [0.58, 0.25], [0.67, 0.30], [0.76, 0.19],
-    [0.82, 0.23], [0.89, 0.12]
-  ];
+function signalChart(ctx, w, h, time) {
+  const phase = time * 0.82;
+  const left = w * 0.11;
+  const span = w * 0.78;
+  const baseline = h * 0.86;
+  const barWidth = span / 16;
+  const gradient = ctx.createLinearGradient(0, h * 0.59, 0, baseline);
+  gradient.addColorStop(0, "#83e9fc");
+  gradient.addColorStop(1, "#257c9455");
+
+  ctx.strokeStyle = "#80e1f560";
   ctx.beginPath();
-  ctx.moveTo(coordinates[0][0] * w, coordinates[0][1] * h);
-  for (let i = 1; i < coordinates.length; i++) {
-    const [previousX, previousY] = coordinates[i - 1];
-    const [x, y] = coordinates[i];
-    const midpoint = ((previousX + x) / 2) * w;
-    ctx.bezierCurveTo(midpoint, previousY * h, midpoint, y * h, x * w, y * h);
+  ctx.moveTo(left, baseline + 0.5);
+  ctx.lineTo(left + span, baseline + 0.5);
+  ctx.stroke();
+
+  for (let i = 0; i < 12; i++) {
+    const x = left + (span / 12) * (i + 0.5) - barWidth / 2;
+    const level = 0.48 + Math.sin(phase * 1.9 - i * 0.68) * 0.27
+      + Math.sin(phase * 2.8 + i * 1.8) * 0.13;
+    const height = h * (0.06 + level * 0.25);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, baseline - height, barWidth, height);
+    ctx.fillStyle = "#95edfc";
+    ctx.fillRect(x, baseline - height, barWidth, 1);
   }
+
+  ctx.beginPath();
+  const points = 31;
+  for (let i = 0; i < points; i++) {
+    const progress = i / (points - 1);
+    const drift = progress * 13 - phase * 2.6;
+    const oscillation = 0.082 * Math.sin(drift * 1.18)
+      + 0.052 * Math.sin(drift * 2.57 + 1.2)
+      + 0.032 * Math.sin(drift * 6.75);
+    const x = left + span * progress;
+    const y = h * (0.45 - progress * 0.24 + oscillation);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.lineJoin = "round";
   ctx.lineWidth = 2;
-  ctx.lineCap = "round";
   ctx.strokeStyle = "#80e1f5";
   ctx.shadowColor = "#36c3e8";
   ctx.shadowBlur = 8;
   ctx.stroke();
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "#a9f2fc";
+  const drift = 13 - phase * 2.6;
+  dot(ctx, left + span, h * (0.21 + 0.082 * Math.sin(drift * 1.18)
+    + 0.052 * Math.sin(drift * 2.57 + 1.2) + 0.032 * Math.sin(drift * 6.75)), 2.7);
 }
 
 function swarm(ctx, w, h, time) {
@@ -156,7 +174,7 @@ function sentinel(ctx, w, h, time) {
     const spread = p.offset * 1.43;
     const impactX = shieldX(spread);
     const impactY = y + spread * radius;
-    const age = (p.phase * 3.2 + time) % 3.2;
+    const age = (p.phase * 3.2 + time * 0.63) % 3.2;
     const flight = 0.68 + p.speed * 0.8;
     if (age < flight) {
       const progress = age / flight;
@@ -183,51 +201,76 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-function controller(ctx, w, h, time) {
-  const size = Math.min(w * 0.66, h * 1.01);
-  const outline = [[7, 20], [17, 8], [37, 6], [44, 11], [56, 11], [63, 6], [83, 8], [93, 20], [99, 43], [94, 51], [82, 49], [69, 36], [31, 36], [18, 49], [6, 51], [1, 43]];
+const landscapeStrokes = [
+  { color: "#f8c791", fill: "#64413244", points: [[6, 68], [24, 41], [35, 49], [52, 18], [73, 56], [83, 36], [96, 62]] },
+  { color: "#edab73", fill: "#83574346", points: [[6, 68], [24, 41], [32, 61], [52, 18], [57, 61], [73, 56], [83, 36], [86, 60], [96, 62]] },
+  { color: "#f19e76", fill: "#995b4944", points: [[6, 77], [26, 63], [40, 72], [62, 57], [79, 66], [96, 59]] },
+  { color: "#d78368", fill: "#9750444a", points: [[6, 83], [28, 77], [44, 81], [68, 70], [82, 77], [96, 71]] }
+].map((stroke, i) => {
+  const lengths = stroke.points.slice(1).map(([x, y], index) => {
+    const [previousX, previousY] = stroke.points[index];
+    return Math.hypot(x - previousX, y - previousY);
+  });
+  return { ...stroke, lengths, distance: lengths.reduce((sum, distance) => sum + distance, 0), start: i * 0.86 };
+});
+
+function paintLandscape(ctx, w, h, time) {
+  const size = Math.min(w * 0.81, h * 0.87);
   ctx.save();
-  ctx.translate((w - size) / 2, h * 0.5 - size * 0.25);
+  ctx.translate((w - size) / 2, (h - size) / 2);
   ctx.scale(size / 100, size / 100);
-  ctx.lineJoin = "bevel";
+  ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  function pencil(vertices, start, duration, color, width, fill) {
-    const progress = Math.min(1, Math.max(0, (time - start) / duration));
-    if (!progress) return;
-    let length = 0;
+  ctx.fillStyle = "#deb17a45";
+  dot(ctx, 72, 24, 6.3);
+  ctx.fillStyle = "#efbd8c";
+  dot(ctx, 72, 24, 3.75);
+
+  let tip;
+  for (const { points, color, fill, lengths, distance, start } of landscapeStrokes) {
+    const progress = Math.min(1, Math.max(0, (time - start) / 0.89));
+    if (!progress) continue;
+    const [firstX, firstY] = points[0];
     ctx.beginPath();
-    for (let i = 0; i < vertices.length; i++) {
-      const [x, y] = vertices[i];
-      const [nextX, nextY] = vertices[(i + 1) % vertices.length];
-      length += Math.hypot(nextX - x, nextY - y);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    ctx.moveTo(firstX, firstY);
+    let remaining = distance * progress;
+    for (let i = 0; i < lengths.length; i++) {
+      const [x, y] = points[i];
+      const [nextX, nextY] = points[i + 1];
+      const portion = Math.min(1, remaining / lengths[i]);
+      tip = [x + (nextX - x) * portion, y + (nextY - y) * portion];
+      ctx.lineTo(tip[0], tip[1]);
+      remaining -= lengths[i];
+      if (remaining <= 0) break;
     }
-    ctx.closePath();
-    if (fill && progress === 1) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    if (progress === 1) {
+      ctx.lineTo(points.at(-1)[0], 89);
+      ctx.lineTo(firstX, 89);
+      ctx.closePath();
       ctx.fillStyle = fill;
       ctx.fill();
     }
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-    ctx.setLineDash(progress < 1 ? [length * progress, length] : []);
-    ctx.stroke();
   }
 
-  pencil(outline, 0, 0.76, "#efb775", 0.7, "#2b211bb0");
-  const guide = outline.map(([x, y], i) => [x + (i % 2 ? 1.7 : -1.5), y + (i % 3 ? 1.5 : -1.8)]);
-  pencil(guide, 0.58, 0.95, "#f7ba7852", 0.4);
-
-  const dPad = [[22, 14], [28, 14], [28, 19], [33, 19], [33, 25], [28, 25], [28, 30], [22, 30], [22, 25], [17, 25], [17, 19], [22, 19]];
-  pencil(dPad, 0.68, 0.46, "#efb775", 0.7);
-  const buttons = [[76, 15], [82, 21], [76, 27], [70, 21]];
-  buttons.forEach(([x, y], i) => {
-    pencil([[x, y - 2.7], [x + 2.7, y], [x, y + 2.7], [x - 2.7, y]], 1.03 + i * 0.10, 0.21, "#efb775", 0.7);
-  });
-  [43, 53].forEach((x, i) => {
-    pencil([[x, 21], [x + 4.2, 21], [x + 4.2, 22.5], [x, 22.5]], 1.38 + i * 0.12, 0.2, "#efb77580", 0.7);
-  });
+  const [x, y] = tip ?? landscapeStrokes[0].points[0];
+  ctx.translate(x, y);
+  ctx.rotate(-Math.PI / 5.5);
+  ctx.fillStyle = "#e5ab72";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(3, -7);
+  ctx.lineTo(7, -7);
+  ctx.lineTo(6, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fbdbb8";
+  ctx.fillRect(3, -11, 4, 4);
+  ctx.fillStyle = "#9c6653";
+  ctx.fillRect(3.7, -26, 2.6, 15);
   ctx.restore();
 }
 
@@ -237,8 +280,9 @@ function mountArt(art, draw, name, duration) {
   if (!ctx) return;
 
   const card = art.closest(".card");
-  const controllerCard = card && draw === controller;
-  if (name && card) duration = 4.5;
+  const landscapeCard = card && draw === paintLandscape;
+  const sharedChart = card && draw === signalChart;
+  if (name && card && !sharedChart) duration = 4.5;
   const timed = Number.isFinite(duration);
   const animated = Boolean((name || timed) && "IntersectionObserver" in window);
   let w = 1;
@@ -293,7 +337,7 @@ function mountArt(art, draw, name, duration) {
   else window.addEventListener("resize", resize);
   if (!animated) return;
 
-  if (!timed) {
+  if (!timed && !card) {
     art.removeAttribute("aria-hidden");
     button = document.createElement("button");
     button.className = "art-toggle";
@@ -303,14 +347,23 @@ function mountArt(art, draw, name, duration) {
     button.addEventListener("click", () => {
       paused = !paused;
       button.textContent = (paused ? "Play " : "Pause ") + name;
+      if (draw === waterfall) {
+        document.dispatchEvent(new CustomEvent("homepage-motion", { detail: paused }));
+      }
+      sync();
+    });
+  }
+  if (sharedChart) {
+    document.addEventListener("homepage-motion", event => {
+      paused = event.detail;
       sync();
     });
   }
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting && (!controllerCard || entry.intersectionRatio >= 0.55);
+    visible = entry.isIntersecting && (!landscapeCard || entry.intersectionRatio >= 0.55);
     sync();
-  }, { threshold: controllerCard ? [0, 0.55] : 0.15 }).observe(art);
-  if (controllerCard) {
+  }, { threshold: landscapeCard ? [0, 0.55] : 0.15 }).observe(art);
+  if (landscapeCard) {
     const replay = () => {
       if (motion.matches) return;
       time = 0;
@@ -326,11 +379,11 @@ function mountArt(art, draw, name, duration) {
 }
 
 for (const [selector, draw, name, duration = Infinity] of [
-  [".art-waterfall", waterfall, "waterfall"],
+  [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", controller, null, 1.75],
-  [".art-signal", signalLine]
+  [".art-studios", paintLandscape, null, 3.65],
+  [".art-signal", signalChart, "chart"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name, duration));
 }
