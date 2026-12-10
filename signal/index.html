@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A market intelligence concept for AI model prices, token usage, and adoption.">
+  <meta name="description" content="Compare AI inference costs and explore dated model usage on OpenRouter.">
   <meta name="theme-color" content="#0a0d12">
   <title>Signal · Smokey Hollow Labs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,14 +32,22 @@
         <p class="eyebrow">AI market intelligence</p>
         <h1>Signal</h1>
         <p class="headline">Understand what AI inference costs.</p>
-        <p class="intro">Signal is a concept for tracking AI model prices, observable token consumption, and adoption across selected providers and platforms.</p>
-        <p class="status">Product concept</p>
+        <p class="intro">Compare the cost of a text workload and explore measured activity on OpenRouter.</p>
+        <p class="status">Data prototype</p>
       </div>
       <figure>
         <div class="art art-signal" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
         <figcaption>Concept illustration</figcaption>
       </figure>
     </section>
+<!-- signal-snapshot -->
+<section class="wrap labs-panel"><p class="eyebrow">Market activity</p><h2>Token usage on OpenRouter</h2><p>Top five models by reported prompt and completion tokens for the completed UTC day ending 2026-12-09. Counts cover OpenRouter traffic.</p><ol class="ranking"><li><span>DeepSeek V4.1 Flash 1017</span><strong>12.4T</strong><meter aria-label="DeepSeek V4.1 Flash 1017 tokens" min="0" max="12400000000000" value="12400000000000"></meter></li>
+<li><span>GLM 5.3 Flash</span><strong>2.5T</strong><meter aria-label="GLM 5.3 Flash tokens" min="0" max="12400000000000" value="2500000000000"></meter></li>
+<li><span>Claude Opus 5.5</span><strong>2.01T</strong><meter aria-label="Claude Opus 5.5 tokens" min="0" max="12400000000000" value="2010000000000"></meter></li>
+<li><span>DeepSeek V4.1 Flash</span><strong>1.9T</strong><meter aria-label="DeepSeek V4.1 Flash tokens" min="0" max="12400000000000" value="1900000000000"></meter></li>
+<li><span>Muse Ember 1.1 (free)</span><strong>1.82T</strong><meter aria-label="Muse Ember 1.1 (free) tokens" min="0" max="12400000000000" value="1820000000000"></meter></li></ol><small>Source: <a href="https://openrouter.ai/rankings">OpenRouter (openrouter.ai/rankings)</a>, as of 2026-12-09. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></section>
+<!-- /signal-snapshot -->
+<section class="wrap labs-panel"><p class="eyebrow">Workload estimate</p><h2>Compare inference costs</h2><p>Standard short-context text API rates in USD. Enter uncached input and output tokens per request. Cache writes, tools, batch discounts and taxes are excluded.</p><div class="calc-inputs"><label>Input tokens (up to 100k)<input id="cost-input" type="number" min="0" max="100000" step="1" value="12000"></label><label>Output tokens<input id="cost-output" type="number" min="0" max="1000000000" step="1" value="1800"></label><label>Monthly requests<input id="cost-requests" type="number" min="0" max="1000000000" step="1" value="1000"></label></div><table class="prices"><thead><tr><th>Model</th><th>Input / 1M</th><th>Output / 1M</th><th>Monthly</th></tr></thead><tbody><tr data-input="8" data-output="40"><th>Claude Fable 5.2</th><td>$8</td><td>$40</td><td class="estimate"></td></tr><tr data-input="2" data-output="10"><th>Claude Sonnet 5.5</th><td>$2</td><td>$10</td><td class="estimate"></td></tr><tr data-input="4" data-output="20"><th>Claude Opus 5.5</th><td>$4</td><td>$20</td><td class="estimate"></td></tr><tr data-input="8" data-output="40"><th>GPT-6.2 Astra</th><td>$8</td><td>$40</td><td class="estimate"></td></tr><tr data-input="2" data-output="10"><th>GPT-6.2 Sol</th><td>$2</td><td>$10</td><td class="estimate"></td></tr><tr data-input="10" data-output="50"><th>GPT-6 Astra</th><td>$10</td><td>$50</td><td class="estimate"></td></tr><tr data-input="2" data-output="10"><th>GPT-6.1 Sol</th><td>$2</td><td>$10</td><td class="estimate"></td></tr><tr data-input="3" data-output="15"><th>Claude Sonnet 4.6</th><td>$3</td><td>$15</td><td class="estimate"></td></tr><tr data-input="1" data-output="5"><th>Claude Haiku 4.5</th><td>$1</td><td>$5</td><td class="estimate"></td></tr><tr data-input="0.25" data-output="1.5"><th>Gemini 3.1 Flash-Lite</th><td>$0.25</td><td>$1.5</td><td class="estimate"></td></tr></tbody></table><small>Price snapshot verified December 10, 2026. <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic pricing</a> · <a href="https://developers.openai.com/api/docs/pricing">OpenAI pricing</a> · <a href="https://ai.google.dev/gemini-api/docs/pricing">Google pricing</a>.</small></section>
     <section class="wrap details" aria-label="Signal focus areas">
       <article><h2>Inference pricing</h2><p>Track input, output, and cached-token prices separately so comparisons reflect how workloads actually use models.</p></article>
       <article><h2>Observable usage</h2><p>Compare token volumes and model adoption within each source’s coverage. Platform-specific figures describe activity on the platforms covered.</p></article>

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbit Courier · Smokey Hollow Studios</title>
+  <meta name="description" content="Swing around the planet, then release when the dotted flight path reaches the delivery dock.">
+  <style>
+  :root { --base:#0a0f22; --panel:#181d39; --line:#48537e; --muted:#c6c9e7; --accent:#afeada; --veil:#0c1027b8; }
+  
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f7f3eb; background: var(--base); }
+body { margin: 0; }
+main { width: min(52rem, calc(100% - 2rem)); margin: 0 auto; padding: 1.2rem 0 2rem; }
+header, .score, .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+header { font-size: .85rem; }
+header a { color: var(--accent); }
+header p, .score p, .controls p { margin: 0; color: var(--muted); }
+h1 { margin: 1rem 0; font-size: clamp(2.3rem, 8vw, 4.5rem); letter-spacing: -.075em; line-height: 1; }
+.score { padding: .65rem .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem .65rem 0 0; }
+.score strong { color: #fff; font-size: 1.25rem; font-variant-numeric: tabular-nums; margin-left: .38rem; }
+.stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 .65rem .65rem; background: var(--panel); }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 40 / 21; touch-action: manipulation; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: .5rem; text-align: center; background: var(--veil); }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 2.6rem); letter-spacing: -.05em; }
+.overlay p { font-size: clamp(.75rem, 2vw, .95rem); margin: .22rem 0 .65rem; max-width: 35ch; color: #f0e9de; }
+.controls { margin-top: .7rem; font-size: .85rem; }
+button { border: 1px solid var(--line); border-radius: .4rem; padding: .43rem .7rem; color: #fff; background: var(--panel); font: inherit; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--base); border-color: var(--accent); font-weight: 750; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+canvas:focus-visible { outline-offset: -4px; }
+
+  </style>
+</head>
+<body data-game="orbit-courier">
+<main>
+  <header><p>Smokey Hollow Studios</p><a href="../">Back to Studios</a></header>
+  <h1>Orbit Courier</h1>
+  <div class="score"><p>Parcels delivered<strong id="score">0</strong></p><p>Best<strong id="best">0</strong></p></div>
+  <div class="stage">
+    <canvas width="800" height="420" tabindex="0" aria-label="A courier ship swinging around a planet toward a parcel dock" aria-describedby="instructions"></canvas>
+    <div class="overlay">
+      <h2>Time your release</h2>
+      <p>Swing around the planet, then release when the dotted flight path reaches the delivery dock.</p>
+      <button class="primary" id="start" type="button">Start run</button>
+    </div>
+  </div>
+  <div class="controls"><p id="instructions">Tap or press Space to release the courier · Esc to pause.</p><button id="pause" disabled type="button">Pause</button></div>
+</main>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const overlay = document.querySelector(".overlay");
+const heading = document.querySelector(".overlay h2");
+const detail = document.querySelector(".overlay p");
+const startButton = document.querySelector("#start");
+const pauseButton = document.querySelector("#pause");
+const scoreOutput = document.querySelector("#score");
+const bestOutput = document.querySelector("#best");
+const bestKey = document.body.dataset.game + "-best";
+const width = 800;
+const height = 420;
+let mode = "ready";
+let score = 0;
+let best = 0;
+let frame = 0;
+let last = 0;
+try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
+bestOutput.textContent = best;
+
+function addScore(points) {
+  score += points;
+  scoreOutput.textContent = score;
+  if (score > best) {
+    best = score;
+    bestOutput.textContent = best;
+    try { localStorage.setItem(bestKey, String(best)); } catch {}
+  }
+}
+
+function start() {
+  if (mode !== "paused") {
+    score = 0;
+    scoreOutput.textContent = score;
+    reset();
+  }
+  mode = "playing";
+  overlay.hidden = true;
+  pauseButton.disabled = false;
+  canvas.focus({ preventScroll: true });
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+
+function show(title, message, action, nextMode) {
+  mode = nextMode;
+  cancelAnimationFrame(frame);
+  heading.textContent = title;
+  detail.textContent = message;
+  startButton.textContent = action;
+  overlay.hidden = false;
+  pauseButton.disabled = true;
+  startButton.focus({ preventScroll: true });
+}
+
+function pause() {
+  if (mode === "playing") show("Paused", "Your run is right where you left it.", "Resume", "paused");
+}
+function end() {
+  show("Run complete", "Score " + score + " · Best " + best, "Play again", "ended");
+}
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.032);
+  last = now;
+  update(dt);
+  draw();
+  if (mode === "playing") frame = requestAnimationFrame(tick);
+}
+
+startButton.addEventListener("click", start);
+pauseButton.addEventListener("click", pause);
+canvas.addEventListener("pointerdown", event => {
+  event.preventDefault();
+  canvas.focus({ preventScroll: true });
+  if (mode === "playing") action();
+});
+canvas.addEventListener("keydown", event => {
+  if (event.key === "Escape") pause();
+  if (mode === "playing" && [" ", "ArrowUp"].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) action();
+  }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+const center = [400, 208];
+const orbitRadius = 82;
+const dockingRadius = 167;
+const dockSize = 22;
+const gravity = 980000;
+const launchSpeed = 244;
+const tau = Math.PI * 2;
+let angle = 0;
+let dockAngle = 0;
+let flight = null;
+let transfer = 0;
+const stars = Array.from({ length: 82 }, (_, i) => ({
+  x: (i * 137.3) % width,
+  y: (i * 83.7) % height,
+  size: 0.6 + (i % 5) * .32
+}));
+
+function reset() {
+  angle = -2.6;
+  dockAngle = -.12;
+  flight = null;
+  transfer = 0;
+}
+function at(distance, heading) {
+  return [Math.cos(heading) * distance, Math.sin(heading) * distance];
+}
+function launchFrom(heading) {
+  const [x, y] = at(orbitRadius, heading);
+  const [vx, vy] = at(launchSpeed, heading + Math.PI / 2);
+  return { x, y, vx, vy };
+}
+function advance(ship, dt) {
+  const radius = Math.max(21, Math.hypot(ship.x, ship.y));
+  const pull = gravity / radius ** 3;
+  ship.vx -= ship.x * pull * dt;
+  ship.vy -= ship.y * pull * dt;
+  ship.x += ship.vx * dt;
+  ship.y += ship.vy * dt;
+  return Math.hypot(ship.x, ship.y);
+}
+function action() {
+  if (!flight && transfer <= 0) flight = launchFrom(angle);
+}
+function update(dt) {
+  if (!flight) {
+    angle += (1.18 + Math.min(6, score) * .065) * dt;
+    transfer = Math.max(0, transfer - dt);
+    return;
+  }
+  const distance = advance(flight, dt);
+  const [dockX, dockY] = at(dockingRadius, dockAngle);
+  if (Math.hypot(flight.x - dockX, flight.y - dockY) <= dockSize) {
+    addScore(1);
+    angle = dockAngle;
+    dockAngle += 1.9 + Math.random() * 2.9;
+    flight = null;
+    transfer = .38;
+  } else if (distance > 218 || distance < 26) {
+    end();
+  }
+}
+function draw() {
+  ctx.fillStyle = "#080e22";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#a8c3ef";
+  for (const star of stars) {
+    ctx.globalAlpha = .32 + .34 * star.size;
+    ctx.fillRect(star.x, star.y, star.size, star.size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(...center);
+  const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 69);
+  halo.addColorStop(0, "#b0a5fb");
+  halo.addColorStop(.46, "#525ba4");
+  halo.addColorStop(1, "#19284e00");
+  ctx.fillStyle = halo;
+  ctx.fillRect(-70, -70, 140, 140);
+
+  ctx.strokeStyle = "#6982de6b";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, orbitRadius, 0, tau);
+  ctx.stroke();
+  const [dockX, dockY] = at(dockingRadius, dockAngle);
+  ctx.strokeStyle = "#99ffdb";
+  ctx.fillStyle = "#89ecc631";
+  ctx.beginPath();
+  ctx.arc(dockX, dockY, dockSize, 0, tau);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "#adffe0a1";
+  ctx.beginPath();
+  ctx.arc(dockX, dockY, dockSize + 5, dockAngle - .8, dockAngle + .8);
+  ctx.stroke();
+  ctx.fillStyle = "#a5f4d7";
+  ctx.fillRect(dockX - 4, dockY - 4, 8, 8);
+
+  if (!flight) {
+    const [x, y] = at(orbitRadius, angle);
+    ctx.strokeStyle = "#8385e8de";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    const projection = launchFrom(angle);
+    ctx.fillStyle = "#d9c4fc";
+    for (let i = 0; i < 25; i++) {
+      advance(projection, .038);
+      if (i % 2 !== 0) continue;
+      ctx.globalAlpha = .85 - i * .024;
+      ctx.fillRect(projection.x - 1.7, projection.y - 1.7, 3.4, 3.4);
+    }
+    ctx.globalAlpha = 1;
+    drawShip(x, y, angle + Math.PI / 2);
+  } else {
+    drawShip(flight.x, flight.y, Math.atan2(flight.vy, flight.vx));
+  }
+  ctx.restore();
+}
+function drawShip(x, y, heading) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(heading);
+  ctx.fillStyle = "#f1edff";
+  ctx.beginPath();
+  ctx.moveTo(13, 0);
+  ctx.lineTo(-9, -8);
+  ctx.lineTo(-5, 0);
+  ctx.lineTo(-9, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#a392ff";
+  ctx.fillRect(-16, -2, 7, 4);
+  ctx.restore();
+}
+reset();
+draw();
+</script>
+</body>
+</html>

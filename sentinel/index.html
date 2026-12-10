@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Research into accessible tools for digital security and privacy.">
+  <meta name="description" content="Inspect approved release files and see what changed in a staging deployment.">
   <meta name="theme-color" content="#0a0d12">
   <title>Sentinel · Smokey Hollow Labs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,14 +32,38 @@
         <p class="eyebrow">Digital security</p>
         <h1>Sentinel</h1>
         <p class="headline">Making digital risks easier to understand.</p>
-        <p class="intro">Sentinel is a research initiative exploring how people and small teams can identify risks, understand what matters, and decide what to address first.</p>
-        <p class="status">Research stage</p>
+        <p class="intro">Sentinel checks approved release files against a controlled staging build and records which files changed.</p>
+        <a class="button" href="#release-demo">Inspect staging evidence ↓</a>
       </div>
       <figure>
         <div class="art art-sentinel" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
         
       </figure>
     </section>
+<section class="wrap labs-panel" id="release-demo"><p class="eyebrow">Staging demonstration</p><h2>Release integrity check</h2><p>A controlled staging run first matched the approved release. After one HTML file changed, Sentinel identified the difference. Expand each result to inspect the recorded evidence.</p><details><summary>Approved release · match</summary><pre>{
+  "schema": "sentinel.release-check.v1",
+  "release": "staging-demo-v1",
+  "checkedAt": "2026-12-10T05:44:10.349Z",
+  "approvedFiles": 1,
+  "checkedFiles": 1,
+  "result": "match",
+  "changes": []
+}</pre></details><details><summary>Changed release · drift</summary><pre>{
+  "schema": "sentinel.release-check.v1",
+  "release": "staging-demo-v1",
+  "checkedAt": "2026-12-10T05:44:10.521Z",
+  "approvedFiles": 1,
+  "checkedFiles": 1,
+  "result": "drift",
+  "changes": [
+    {
+      "kind": "modified",
+      "path": "index.html",
+      "expected": "adfe26d09fd15880d4e68fea6a2a383325eb9a40190b5f606e1bf9dd6ba7214d",
+      "observed": "573353ba6c99e45d05034f4c061900d0b8ca88096acbbad1695e262a477d6705"
+    }
+  ]
+}</pre></details></section>
     <section class="wrap details" aria-label="Sentinel focus areas">
       <article><h2>Security awareness</h2><p>Explore ways to explain security findings in plain language and give users practical steps to address them.</p></article>
       <article><h2>Privacy and visibility</h2><p>Investigate ways to help teams understand the devices, accounts, and data they need to protect.</p></article>

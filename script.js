@@ -404,3 +404,19 @@ for (const [selector, draw, name] of [
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
 }
+
+const pricing = document.querySelector(".prices");
+if (pricing) {
+  const fields = ["input","output","requests"].map(key=>document.getElementById("cost-"+key));
+  const money = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+  function updateEstimates() {
+    const valid = fields.every(field=>field.value !== "" && field.validity.valid);
+    const [input,output,count] = fields.map(field=>field.valueAsNumber);
+    for (const row of pricing.tBodies[0].rows) {
+      const amount = (input * Number(row.dataset.input) + output * Number(row.dataset.output)) * count / 1e6;
+      row.querySelector(".estimate").textContent = valid ? money.format(amount) : "—";
+    }
+  }
+  fields.forEach(field=>field.addEventListener("input",updateEstimates));
+  updateEstimates();
+}

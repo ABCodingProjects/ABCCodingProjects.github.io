@@ -125,3 +125,19 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+
+.labs-panel { margin-block: 1.5rem 3rem; background: #101820; border: 1px solid var(--line); border-radius: .7rem; padding: clamp(1rem,4vw,3rem); }
+.labs-panel > p, .labs-panel small { color: var(--muted); margin-block: .7rem; }
+.ranking { list-style: none; padding: 0; }
+.ranking li { display: grid; grid-template-columns: 1fr auto; margin-block: .7rem; gap: .15rem; }
+.ranking meter { width: 100%; height: .65rem; grid-column: 1/-1; accent-color: #80e1f5; }
+.calc-inputs { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }
+.calc-inputs label { flex: 1 1 9rem; }
+.calc-inputs input { display:block; width:100%; padding:.5rem; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); }
+.prices { width:100%; border-collapse:collapse; margin-bottom:1rem; }
+.prices th,.prices td { text-align:left; padding:.55rem .25rem; border-bottom:1px solid var(--line); }
+@media(max-width:32rem){.prices {font-size:.75rem;}}
+
+.labs-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; color: var(--text); }
+.labs-panel details { border-top: 1px solid var(--line); padding-block: .75rem; }
+.labs-panel summary { cursor: pointer; }
