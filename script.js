@@ -321,13 +321,13 @@ function mountArt(art, draw, name) {
   let frame = 0;
   let last = 0;
   let time = 0.82;
-  let visible = false;
-  let paused = false;
+  let visible = !("IntersectionObserver" in window);
+  let paused = motion.matches;
   let button;
 
   function paint() {
     ctx.clearRect(0, 0, w, h);
-    draw(ctx, w, h, motion.matches ? 0.82 : time);
+    draw(ctx, w, h, time);
   }
 
   function resize() {
@@ -348,8 +348,8 @@ function mountArt(art, draw, name) {
   }
 
   function sync() {
-    if (button) button.hidden = motion.matches;
-    if (visible && !document.hidden && !motion.matches && !paused) {
+    if (button) button.textContent = (paused ? "Play " : "Pause ") + name;
+    if (visible && !document.hidden && !paused) {
       if (!frame) frame = requestAnimationFrame(tick);
     } else {
       cancelAnimationFrame(frame);
@@ -362,7 +362,6 @@ function mountArt(art, draw, name) {
   resize();
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(art);
   else window.addEventListener("resize", resize);
-  if (!("IntersectionObserver" in window)) return;
 
   if (card) {
     document.addEventListener("homepage-motion", event => {
@@ -374,11 +373,9 @@ function mountArt(art, draw, name) {
     button = document.createElement("button");
     button.className = "art-toggle";
     button.type = "button";
-    button.textContent = "Pause " + name;
     art.append(button);
     button.addEventListener("click", () => {
       paused = !paused;
-      button.textContent = (paused ? "Play " : "Pause ") + name;
       if (draw === waterfall) {
         document.dispatchEvent(new CustomEvent("homepage-motion", { detail: paused }));
       }
@@ -386,11 +383,14 @@ function mountArt(art, draw, name) {
     });
   }
 
-  new IntersectionObserver(([entry]) => {
+  if ("IntersectionObserver" in window) new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();
   }, { threshold: 0.15 }).observe(art);
-  motion.addEventListener("change", sync);
+  motion.addEventListener("change", () => {
+    paused = motion.matches;
+    sync();
+  });
   document.addEventListener("visibilitychange", sync);
   sync();
 }
