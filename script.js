@@ -203,7 +203,7 @@ function sentinel(ctx, w, h, time) {
 
 // Arc winds up overhead before striking the blade.
 function drawStudioForge(ctx, w, h, time) {
-  const beat = time / 2.35 + .25;
+  const beat = time / 2.65 + .25;
   const phase = beat % 1;
   const hit = .62;
   const smooth = x => x * x * (3 - 2 * x);
@@ -250,9 +250,10 @@ function drawStudioForge(ctx, w, h, time) {
   const ink = "#ffab62";
   const charcoal = "#db783e";
   const wash = "#374049";
-  const angle = -.02 - 2.55 * lift;
-  const wristX = 88 - 14 * lift + 4 * Math.sin(Math.PI * lift);
-  const wristY = 63 - 33 * lift;
+  const recoil = phase < hit ? 0 : Math.sin(after * Math.PI * 3) * Math.exp(-after * 8);
+  const angle = -.02 - 3.16 * lift - .32 * recoil;
+  const wristX = 88 - 23 * lift + 11 * Math.sin(Math.PI * lift);
+  const wristY = 63 - 39 * lift - 6 * Math.sin(Math.PI * lift);
   const grip = d => [wristX + d * Math.cos(angle), wristY + d * Math.sin(angle)];
 
   mark(52,94,68,88,2,wash);
@@ -260,44 +261,58 @@ function drawStudioForge(ctx, w, h, time) {
   mark(91,94,111,88,2,wash);
   mark(141,94,157,89,2,wash);
 
-  ctx.save();
-  ctx.translate(19, 20.7);
-  ctx.scale(.78,.78);
-  mark(54,60,50,77,4,ink);
-  mark(50,75,43,94,2.9,ink);
-  mark(43,94,50,91,2.6,ink);
-  mark(59,59,66,78,3.6,charcoal);
-  mark(66,77,68,94,2.8,ink);
-  mark(68,94,77,91,2.5,ink);
+  function facet(color, points) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const load = 1 - lift;
+  const hipX = 61 + 7 * load;
+  const hipY = 68 + 4 * load;
+  const tilt = -.16 + .85 * load;
+  const shoulderX = hipX + 21 * Math.sin(tilt);
+  const shoulderY = hipY - 21 * Math.cos(tilt);
+  const knee = 72 + 6 * load;
+  // The grounded feet stay fixed while the hips travel over the forward knee.
+  facet("#a64f29", [hipX-4,hipY-1,hipX+2,hipY+2,58,82,53,83,55,77]);
+  facet("#cf7138", [53,82,58,80,54,92,59,94,50,94]);
+  facet("#ec9148", [hipX-1,hipY,hipX+4,hipY-2,knee+2,80,knee,83,knee-4,81]);
+  facet("#bf6130", [knee-4,81,knee+2,80,73,92,70,93]);
+  facet("#ffb366", [70,92,74,91,80,94,69,94]);
 
   ctx.save();
-  ctx.translate(55,61);
-  ctx.rotate(.42 - .51 * lift);
-  // Uneven parallel marks leave negative space between the torso planes.
-  mark(-5,2,10,-9,6,ink);
-  mark(-5,-3,13,-17,6.6,charcoal);
-  mark(-3,-9,16,-23,6.8,ink);
-  mark(0,-16,18,-28,6,charcoal);
-  mark(9,-23,13,-31,3.2,ink);
-  contour(7,-34, [[6,-38,10,-41,15,-40],[17,-39,17,-35,20,-34],[21,-33,17,-32,17,-31],[16,-27,11,-28,9,-30],[9,-32,7,-32,7,-34]], ink);
-  ctx.restore();
+  ctx.translate(hipX, hipY);
+  ctx.rotate(tilt);
+  facet("#c36a38", [-4,1,-6,-7,-7,-16,-4,-22,1,-23,6,-16,5,-8,4,-1,1,3]);
+  facet("#f49b51", [-5,-19,-3,-23,1,-23,6,-16,1,-12]);
+  facet("#dd8344", [-7,-15,-5,-19,1,-12,-2,-6,-6,-8]);
+  facet("#af582f", [-6,-8,-2,-6,5,-8,4,-1,1,3,-4,1]);
+  facet("#de8245", [-3,-22,-1,-27,3,-28,4,-22,1,-20]);
+  // Brow, nose, jaw and cropped hairline read as one right-facing profile.
+  facet("#f8a458", [-3,-28,-4,-32,-2,-36,2,-37,6,-34,5,-32,7,-29,5,-29,5,-26,1,-25]);
+  facet("#d47a40", [-4,-32,-2,-36,2,-37,6,-34,0,-34,-2,-30]);
   ctx.restore();
 
-  // Bend both elbows through the backswing while each hand stays on the handle.
-  const tilt = .42 - .51 * lift;
-  const shoulderX = 19 + .78 * (55 + 11 * Math.cos(tilt) + 22 * Math.sin(tilt));
-  const shoulderY = 20.7 + .78 * (61 + 11 * Math.sin(tilt) - 22 * Math.cos(tilt));
-  function arm(hand, bend, color) {
+  // Solve each elbow against its grip point throughout the overhead arc.
+  function arm(hand, bend, color, shade) {
     const dx = hand[0] - shoulderX, dy = hand[1] - shoulderY;
     const reach = Math.hypot(dx,dy);
     const elbowOffset = Math.sqrt(Math.max(0, 15 * 15 - reach * reach / 4));
-    const elbowX = shoulderX + dx / 2 - bend * dy / reach * elbowOffset;
-    const elbowY = shoulderY + dy / 2 + bend * dx / reach * elbowOffset;
-    mark(shoulderX, shoulderY, elbowX, elbowY, 2.7, color);
-    mark(elbowX, elbowY, ...hand, 2.3, color);
+    const ex = shoulderX + dx / 2 - bend * dy / reach * elbowOffset;
+    const ey = shoulderY + dy / 2 + bend * dx / reach * elbowOffset;
+    function segment(x,y,tx,ty,width,pigment) {
+      const len = Math.hypot(tx-x,ty-y);
+      const nx = -(ty-y)/len, ny = (tx-x)/len;
+      facet(pigment,[x+nx*width,y+ny*width,tx+nx*1.25,ty+ny*1.25,tx-nx*1.2,ty-ny*1.2,x-nx*width,y-ny*width]);
+    }
+    segment(shoulderX,shoulderY,ex,ey,2.6,color);
+    segment(ex,ey,...hand,1.75,shade);
   }
-  arm(grip(8), -1, charcoal);
-  arm(grip(0), 1, ink);
+  arm(grip(7), -1, "#bd602f", "#df8844");
+  arm(grip(0), 1, "#f39a4f", "#ffb570");
 
   // The bench uses the same broad diagonal marks and spare, splayed legs.
   mark(101,73,92,94,3.2,"#8897a2");
