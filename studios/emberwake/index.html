@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#122e3a;color:#fff6de;font:16px system-ui,sans-serif}main{position:relative;height:100vh;height:100dvh;min-height:310px;isolation:isolate;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}header,.instruments{position:absolute;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:12px}header{top:max(16px,env(safe-area-inset-top))}a,button{font:600 .85rem system-ui;color:inherit;background:#142c32e8;border:1px solid #96b4ab80;border-radius:4px;padding:.65rem .9rem;text-decoration:none;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #ffde9d;outline-offset:3px}.instruments{bottom:max(18px,env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 1px 5px #061f29;font:600 clamp(.72rem,1.5vw,.95rem) ui-monospace,monospace}.instruments span{padding:.45rem .6rem;background:#102b31d9;border-radius:3px}#panel{position:absolute;left:clamp(20px,6vw,96px);bottom:15%;max-width:min(380px,calc(100% - 40px));padding:20px 24px;background:#0b222ce8;border-left:3px solid #eeb167}h1{font:normal clamp(2.3rem,5.8vw,4.8rem)/1 Georgia,serif;letter-spacing:-.05em;margin:0}p{line-height:1.45;margin:.7rem 0 1rem;color:#e1ebe3}#play{background:#ffd49a;color:#292723;border:0}#toast{position:absolute;left:50%;top:15%;transform:translateX(-50%);margin:0;text-align:center;color:#fff4da;background:#132c35db;padding:.55rem .85rem;border-radius:3px;pointer-events:none}#toast:empty,[hidden]{display:none!important}@media(max-height:450px){#panel{bottom:14%;padding:10px 18px}h1{font-size:2.1rem}p{margin:.35rem 0}}
 #fire{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:74px;touch-action:none;user-select:none;border-color:#e7ac68;color:#ffdfad;min-height:46px}
 .instruments #bearing{pointer-events:auto;max-width:62%;font:inherit}#fire.active{background:#874726}.instruments{align-items:flex-end}
-</style></head><body><main><canvas aria-label="Third-person creature flight over a volcanic bay"></canvas><header><a href="../">‹ Studio Forge</a><button id="pause" hidden>Pause</button></header><section id="panel"><h1>Emberwake</h1><p id="brief">Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.</p><p>Drag or use arrow keys to fly. Hold Flame or Space to light the three braziers. Tap the compass to choose a destination.</p><button id="play">Take flight</button></section><p id="toast" role="status"></p><button id="fire" hidden aria-label="Breathe flame">Flame · 100%</button><div class="instruments" hidden><span id="flight"></span><button id="bearing" title="Select next destination" aria-label="Select next destination">Crest</button></div></main>
+</style></head><body><main><canvas aria-label="Third-person creature flight over a volcanic bay"></canvas><header><a href="../">‹ Studio Forge</a><button id="pause" hidden>Pause</button></header><section id="panel"><h1>Emberwake</h1><p id="brief">Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.</p><p>Drag or use arrow keys to fly. Hold Flame or Space to light the three braziers. Tap the compass to choose a destination. Select Sky dragon and fly alongside it for three seconds.</p><button id="play">Take flight</button></section><p id="toast" role="status"></p><button id="fire" hidden aria-label="Breathe flame">Flame · 100%</button><div class="instruments" hidden><span id="flight"></span><button id="bearing" title="Select next destination" aria-label="Select next destination">Crest</button></div></main>
 <script>
 "use strict";
 const $=s=>document.querySelector(s), canvas=$("canvas"),ctx=canvas.getContext("2d");
@@ -21,7 +21,9 @@ const shrines=[
 const thermal={x:-112,z:148,r:74};
 const keep={name:"Ashglass Keep",x:-210,z:95};
 let storm=0,bankLag=0,breachAge=-1;
-const waypoints=[shrines[0],{name:"Wave crest",x:0,z:0},{name:"Updraft",...thermal},shrines[1],shrines[2],keep];
+const quarry={name:"Sky dragon",x:0,y:0,z:0};
+let chaseTime=0,formation=0,chaseCaught=false,cloudCover=0;
+const waypoints=[shrines[0],{name:"Wave crest",x:0,z:0},{name:"Updraft",...thermal},shrines[1],shrines[2],keep,quarry];
 isles.push([415,600,97,89],[590,479,78,116],[375,502,48,47],[-450,420,123,99],[-548,524,94,119]);
 let emberClock=0,foundVent=false,foundReef=false;
 let breath=false,buttonHeld=false,exhausted=false,fuel=1,embers=[],emission=0,waypoint=0,climb=0,wingPhase=0,thermalLift=0;
@@ -121,7 +123,10 @@ function createSeascape(){
  float grain=n(uv*9.)-.5, filigree=pow(.5+.5*sin(uv.x*5.+uv.y*2.+n(uv)*3.),12.);
  float wing=smoothstep(1.,3.,abs(pos.x));
  col*=.86+.16*n(uv)+grain*.12;
- col+=vec3(.085,.045,.018)*filigree*wing;
+ vec2 strand=vec2(abs(pos.x)-3.18,pos.z-1.53);
+ float fiber=sin(atan(strand.y,strand.x)*76.+n(uv*.8)*2.6);
+ col*=1.-wing*(.055*smoothstep(.5,.94,fiber)+.075*filigree);
+ col+=vec3(.13,.045,.014)*wing*max(0.,-norm.y)*.65;
  vec3 normal=normalize(norm),sun=normalize(vec3(-.52,.77,.37));
  float lit=dot(normal,sun);
  col*=mix(.62+max(lit,0.)*.54,.80+.28*abs(lit),wing);
@@ -145,14 +150,20 @@ function createSeascape(){
  col=mix(col,transmitted,thin*(1.-.76*grazing));
  float lacing=1.-smoothstep(.025,.10,abs(noise2-.52));
  float aeration=smoothstep(.51,.79,noise1*.7+noise2*.3);
- float white=max(crest*.6,ink.r)*aeration*.83;
- col=mix(col,vec3(.88,.94,.91),white+lacing*crest*.20);
+ float wash=smoothstep(.45,.72,ink.r)*(1.-smoothstep(.73,.79,ink.r));
+ float white=max(crest*.6,ink.r)*aeration*.83+wash*(.18+.54*noise2);
+ col=mix(col,vec3(.88,.94,.91),clamp(white+lacing*crest*.20,0.,1.));
  col+=vec3(.13,.19,.15)*pow(max(dot(reflect(-viewDir,N),normalize(vec3(-.4,.6,.7))),0.),22.);
 
  }
  float fog=(mat>3.5||abs(mat-2.)<.1?0.:1.)*smoothstep(80.,1150.-wet*420.,dist)*.65;
  float alpha=mat>2.5&&mat<3.5?1.:ink.a;
- if(mat>4.5){
+ if(mat>2.5&&mat<3.5&&ink.r>.62&&ink.r<.70){
+   float bubbles=n(pos.xz*.42+vec2(time*.36,pos.y*.21));
+   alpha=ink.a*smoothstep(.18,.72,bubbles);
+   col=mix(vec3(.27,.53,.56),vec3(.87,.93,.88),smoothstep(.43,.71,bubbles));
+ }
+ if(mat>5.5){ float r=length(pos.xy);alpha*=1.-smoothstep(.16,.99,r+.13*n(pos.xy*5.+time*.09));col=mix(vec3(.48,.57,.63),vec3(.89,.88,.80),clamp(.52+pos.y*.42+.13*n(pos.xy*3.),0.,1.)); }else if(mat>4.5){
    float radius=length(pos.xy),puff=n(pos.xy*4.+time*.48)*.20;
    alpha*=1.-smoothstep(.28,.96,radius+puff);if(alpha<.04)discard;
    col=mix(vec3(.55,.73,.76),vec3(.96,.98,.91),clamp(.75+pos.y*.23-radius*.21,0.,1.));
@@ -228,7 +239,7 @@ function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelR
 function wrap(a){return Math.atan2(sin(a),cos(a))}
 function message(s){$("#toast").textContent=s;notice=3}
 function change(next){mode=next;buttonHeld=breath=false;emission=0;fireButton.hidden=next!=="fly";keys.clear();drag=null;turn=pitch=0;$("#panel").hidden=next==="fly";$("#pause").hidden=next!=="fly";$(".instruments").hidden=next==="ready";$("#play").textContent=next==="paused"?"Resume flight":next==="lost"?"Fly again":"Take flight";$("h1").textContent=next==="paused"?"Flight paused":next==="lost"?"Back to the bay":"Emberwake";if(next!=="fly")$("#play").focus();if(next==="fly")canvas.focus();last=0}
-function launch(){if(mode!=="paused"){lit.clear();embers=[];storm=bankLag=0;breachAge=-1;emberClock=0;foundVent=foundReef=false;climb=thermalLift=wingPhase=waypoint=0;fuel=1;exhausted=false;px=44;py=14;pz=-410;yaw=camYaw=bank=0;speed=31;t=alive=gate=passes=0;rearm=true;tunnelEntry=0;$("#brief").textContent="Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.";message("Light the Bay Lantern · hold Flame or Space")}change("fly");request()}
+function launch(){if(mode!=="paused"){lit.clear();chaseTime=formation=cloudCover=0;chaseCaught=false;placeDragon();embers=[];storm=bankLag=0;breachAge=-1;emberClock=0;foundVent=foundReef=false;climb=thermalLift=wingPhase=waypoint=0;fuel=1;exhausted=false;px=44;py=14;pz=-410;yaw=camYaw=bank=0;speed=31;t=alive=gate=passes=0;rearm=true;tunnelEntry=0;$("#brief").textContent="Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.";message("Light the Bay Lantern · hold Flame or Space")}change("fly");request()}
 $("#play").onclick=launch;$("#pause").onclick=()=>change("paused");canvas.tabIndex=0;
 function request(){if(!raf)raf=requestAnimationFrame(loop)}
 document.addEventListener("keydown",e=>{if(mode==="fly"&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","a","d","w","s","Escape","p"," "].includes(e.key)){e.preventDefault();if(["Escape","p"].includes(e.key))change("paused");else keys.add(e.key)}});
@@ -248,7 +259,9 @@ function update(dt){
  const ventDistance=Math.hypot(px-thermal.x,pz-thermal.z);
  thermalLift=Math.max(0,1-(ventDistance/thermal.r)**2)*clamp(1-py/180,0,1);
  const flightAngle=pitch*.65;
- const liftTarget=speed*sin(flightAngle)+thermalLift*27-Math.abs(bank)*1.8;
+ cloudCover=cloudDensity(px,py,pz);
+ const gust=cloudCover*(.5+.5*storm);
+ const liftTarget=speed*sin(flightAngle)+thermalLift*27-Math.abs(bank)*1.8+gust*4.8*sin(t*.96+px*.03);
  climb=mix(climb,liftTarget,1-Math.exp(-2.5*dt));
  speed=clamp(speed+((33-speed)*.25-10*sin(flightAngle)-1.4*bank*bank)*dt,19,57);
  const prevZ=pz,forward=speed*cos(flightAngle);
@@ -257,7 +270,13 @@ function update(dt){
  bankLag=mix(bankLag,bank,1-Math.exp(-2.3*dt));
  const front=(1+sin(t*.074+.3+px*.002+pz*.003))*.5;
  storm=mix(storm,clamp((front-.22)/.64,0,1),1-Math.exp(-dt*.38));
- px+=storm*(1.3+sin(t*.8))*dt;
+ px+=(storm*(1.3+sin(t*.8))+gust*4*cos(t*.72+pz*.01))*dt;
+ chaseTime+=dt;placeDragon();
+ const near=Math.hypot(px-quarry.x,py-quarry.y,pz-quarry.z);
+ if(!chaseCaught){
+   formation=near<48?formation+dt:0;
+   if(formation>=3){chaseCaught=true;message("Wingmate · three seconds in formation")}
+ }
  wingPhase+=dt*(2.6+2*Math.max(0,pitch)+.5*Math.abs(bank));
  if(thermalLift>.24&&!foundVent){
    foundVent=true;message("Cinder updraft · spread your wings and ride the lift");
@@ -299,7 +318,7 @@ function update(dt){
  $("#flight").textContent=Math.round(speed*3.6)+" km/h · "+Math.round(py)+" m · "+lit.size+"/3 lit";
  const target=waypoints[waypoint],moving=target.name==="Wave crest"&&breachAge>=0?swellAt(breachAge):target,dx=moving.x-px,dz=moving.z-pz;
  const delta=wrap(Math.atan2(dx,dz)-yaw);
- $("#bearing").textContent=(Math.abs(delta)<.25?"↑":delta<0?"←":"→")+" "+target.name+" · "+Math.round(Math.hypot(dx,dz))+" m";
+ $("#bearing").textContent=(Math.abs(delta)<.25?"↑":delta<0?"←":"→")+" "+target.name+" · "+Math.round(Math.hypot(dx,dz))+" m"+(target===quarry?(quarry.y>py+10?" · climb":quarry.y<py-10?" · dive":" · level")+(chaseCaught?" · wingmate":" · follow close"):"");
  if(thermalLift>.18)$("#flight").textContent+=" · ↑ thermal";else if(storm>.65)$("#flight").textContent+=" · Squall";
 }
 function project(p){const dx=p[0]-camX,dz=p[2]-camZ,z=dx*sy+dz*cy;if(z<1)return null;const x=(dx*cy-dz*sy)*focal/z,y=-(p[1]-camY)*focal/z;return [width*.5+x*cos(roll)-y*sin(roll),horizon+x*sin(roll)+y*cos(roll),z]}
@@ -493,11 +512,29 @@ function wave(){
      face([prev[j],row[j],row[j+1],prev[j+1]],(foam?"#cfebe0":shade[Math.min(3,Math.floor((j%14)/3.5))])+opacity);
    }
    if(k===0||k===rows){
-     // A packed cross-section at either end gives the lip thickness at glancing angles.
-     const spans=[[0,26,2,25],[2,25,4,24],[4,24,6,23],[6,23,8,22],[8,22,10,21],[10,21,12,20],[12,20,13,19],[13,19,14,17],[14,17,15,16]];
-     for(const [i,j,m,n] of spans){
-       const opacity=Math.round(236-190*Math.exp(-((((i+m)/2-13)/6)**2))).toString(16).padStart(2,"0");
-       face([row[i],row[m],row[n],row[j]],"#338894"+opacity);
+     const direction=k===0?-1:1;
+     let rim=row;
+     for(let band=1;band<=7;band++){
+       const u=band/7,fall=1-u*u*(3-2*u);
+       const edge=row.map(([x,y],j)=>{
+         const curl=Math.sin(j*Math.PI/sectionSteps);
+         return [x+u*(5+3*sin(s.age*.8+j*.28)),.07+y*fall,
+           z+direction*u*(18+9*curl+2.5*sin(j*.43+s.age))];
+       });
+       for(let j=0;j<sectionSteps;j++){
+         // The hanging lip sheds droplets into the open barrel; only the
+         // broad seaward slope carries a continuous sheet down to the sea.
+         if(j<7||j>22||band<=2){
+           const coverage=Math.round(195*(1-u*.94)*(j>=7&&j<=22?.42:1));
+           face([rim[j],edge[j],edge[j+1],rim[j+1]],"#a5dbd3"+coverage.toString(16).padStart(2,"0"));
+         }
+         if(j%2===0&&band>2){
+           const f=(s.age*.85+j*.382+band*.61)%1;
+           spray(edge[j][0]+2*f,edge[j][1]+s.height*(.7+4*f*(1-f)),edge[j][2]+direction*3*f,
+             1.2+u*1.8,.64*s.height*(1-f));
+         }
+       }
+       rim=edge;
      }
    }
    prev=row;
@@ -598,13 +635,29 @@ function mount(){
        const p=wrist.map((value,i)=>mix(value,edge[i],v));
        // The fingers lead, then the skin between them fills on the downstroke.
        const camber=scallop*sin(Math.PI*v);
-       p[1]-=camber*(.22+.15*cos(wingPhase-v*.8)+.17*dive+.17*load);
+       const slack=clamp(.53-.44*load+.28*sin(wingPhase-.8*v),.12,1);
+       const ripple=sin(wingPhase*2.2-5*v+j*.37)*scallop*v*v;
+       p[1]-=camber*(.18+.55*slack)+ripple*.16*slack;
+       p[2]-=ripple*.12*slack; 
        p[2]+=camber*.24;return p;
      };
-     let lastRow=Array.from({length:5},()=>wrist);
-     for(let k=1;k<=5;k++){
-       const row=Array.from({length:5},(_,i)=>sail(i/4,k/5));
-       for(let i=0;i<4;i++)patch(k===1?[wrist,row[i],row[i+1]]:[lastRow[i],row[i],row[i+1],lastRow[i+1]],tone);
+     // Shared vertex normals keep the moving skin smooth across each finger bay.
+     function membranePoint(u,v){
+       const sample=(u,v)=>bird(...sail(u,v));
+       const local=sail(u,v),world=bird(...local);
+       const U=sample(u+.012,Math.max(.025,v)),V=sample(u,Math.max(.025,v)+.012),O=sample(u,Math.max(.025,v));
+       const ax=U[0]-O[0],ay=U[1]-O[1],az=U[2]-O[2],bx=V[0]-O[0],by=V[1]-O[1],bz=V[2]-O[2];
+       const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+       const length=(Math.hypot(nx,ny,nz)||1)*(ny<0?-1:1);
+       return {local,world,normal:[nx/length,ny/length,nz/length]};
+     }
+     let lastRow;
+     for(let k=0;k<=7;k++){
+       const row=Array.from({length:8},(_,i)=>membranePoint(i/7,k/7));
+       if(lastRow)for(let i=0;i<7;i++){
+         const q=k===1?[lastRow[i],row[i],row[i+1]]:[lastRow[i],row[i],row[i+1],lastRow[i+1]];
+         face(q.map(v=>v.world),tone,q.map(v=>v.local),q.map(v=>v.normal));
+       }
        lastRow=row;
      }
      patch([wrist,l,[wrist[0]+d*.065,wrist[1]+.045,wrist[2]-.07]],"#d99d68");
@@ -730,6 +783,58 @@ function magic(){
    face([tail,[e.x+dx,e.y,e.z+dz],[e.x,e.y+r,e.z],[e.x-dx,e.y,e.z-dz]],e.life<.16?"#fff1b0":e.life<.45?"#ffb054":"#ed6c3799");
  }
 }
+// The route crosses a low cloud near the bay, then circles past the keep and reef.
+function dragonPosition(clock){
+ const a=clock*.049;
+ const x=40+390*sin(a),z=70-365*cos(a);
+ return {x,z,y:Math.max(terrainHeight(x,z)+28,51+29*(1-cos(a))+13*sin(a*2))};
+}
+function placeDragon(){Object.assign(quarry,dragonPosition(chaseTime))}
+function skyDragon(){
+ const q=quarry,next=dragonPosition(chaseTime+.15),heading=Math.atan2(next.x-q.x,next.z-q.z);
+ const beat=sin(chaseTime*2.65),lean=.22+.12*sin(chaseTime*.2);
+ const point=(x,y,z)=>[q.x+x*cos(heading)+z*sin(heading),q.y+y-x*lean,q.z-x*sin(heading)+z*cos(heading)];
+ const panel=(points,tone)=>face(points.map(v=>point(...v)),tone);
+ const rings=[[ -12,.12,.18],[-6,.64,.33],[-1,1.7,1.4],[2,1.35,1.25],[5,.52,.65],[7,.83,.88],[8.5,.28,.32]];
+ let last;
+ for(const [z,w,h] of rings){
+   const ring=Array.from({length:8},(_,i)=>[w*cos(i*tau/8)+(z<0?.7*sin(chaseTime*1.4+z*.35)*(-z/12):0),h*sin(i*tau/8)+Math.max(0,z)*.22,z]);
+   if(last)for(let i=0;i<8;i++)panel([last[i],ring[i],ring[(i+1)%8],last[(i+1)%8]],i<4?"#438981":"#224857");
+   last=ring;
+ }
+ for(const d of [-1,1]){
+   const wrist=[d*6,2+beat*1.6,2],root=[d,.6,2],tip=[d*14,1+3.8*sin(chaseTime*2.65-.48),-3];
+   const fringe=[tip,[d*9,.3+beat*2,-5],[d*5,beat,-4.4],[d,.1,-3]];
+   panel([root,wrist,fringe[3]],"#468e87");
+   for(let i=0;i<3;i++)panel([wrist,fringe[i],fringe[i+1]],i===1?"#78b9ac":"#559e99");
+   panel([[d*.42,2.2,7],[d*1.4,3.8,4.5],[d*.83,2,6]],"#ddd2a8");
+ }
+}
+const cloudCells=[[145,65,-278,89,29,64],[-235,131,205,130,38,92],[390,110,475,109,39,91],[15,91,480,110,36,85]];
+function cloudCenter(c,i){return [c[0]+19*sin(t*.035+i),c[1]+4*sin(t*.047+i),c[2]+12*cos(t*.032+i)]}
+function cloudDensity(x,y,z){
+ let density=0;
+ cloudCells.forEach((c,i)=>{const [cx,cy,cz]=cloudCenter(c,i);
+   density=Math.max(density,1-Math.hypot((x-cx)/c[3],(y-cy)/c[4],(z-cz)/c[5]));});
+ return clamp(density*1.6,0,1);
+}
+function flightClouds(){
+ const old=material;material=6;
+ cloudCells.forEach((c,i)=>{
+   const [cx,ch,cz]=cloudCenter(c,i);
+   for(let j=0;j<15;j++){
+     const a=j*2.4,r=Math.sqrt(j/15),x=cx+c[3]*.76*r*cos(a),z=cz+c[5]*.72*r*sin(a);
+     const y=ch+c[4]*.32*sin(j*2+i),w=c[3]*(.36+.08*cos(j)),h=c[4]*(.60+.15*sin(j));
+     const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+cy*w*u,y+h*v,z-sy*w*u]);
+     if(gpuFrame)face(points,"rgba(205,215,215,.42)",[[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0]]);
+     else{
+       const p=project([x,y,z]);if(!p)continue;
+       ctx.save();ctx.translate(p[0],p[1]);ctx.scale(w*focal/p[2],h*focal/p[2]);const mist=ctx.createRadialGradient(0,0,0,0,0,1);
+       mist.addColorStop(0,"rgba(205,215,215,.42)");mist.addColorStop(1,"rgba(205,215,215,0)");ctx.fillStyle=mist;ctx.fillRect(-1,-1,2,2);ctx.restore();
+     }
+   }
+ });material=old;
+}
 function skyMantas(){
  for(let j=0;j<4;j++){
    const a=t*.23+j*.43,x=460+cos(a)*70+j*8,z=500+sin(a)*82,y=46+j*4+sin(a*2)*7;
@@ -788,7 +893,7 @@ function coastDetails(){
    }
  }
 }
-function render(){if(!width)return;sy=sin(camYaw);cy=cos(camYaw);camX=px-sy*15;camY=py+5.3;camZ=pz-cy*15;horizon=height*(.395+pitch*.11);roll=-bank*.13;ctx.clearRect(0,0,width,height);gpuFrame=drawSeascape&&drawSeascape();if(!gpuFrame){sky();cloudBanks();ocean();}material=1;drawIslands();coastDetails();coastBreakers();material=1;ashglassKeep();material=2;whale();material=0;impactWake();material=3;wave();material=0;magic();skyMantas();paint(true);material=4;mount();paint(true);material=0;rain()}
+function render(){if(!width)return;sy=sin(camYaw);cy=cos(camYaw);camX=px-sy*15;camY=py+5.3;camZ=pz-cy*15;horizon=height*(.395+pitch*.11);roll=-bank*.13;ctx.clearRect(0,0,width,height);gpuFrame=drawSeascape&&drawSeascape();if(!gpuFrame){sky();cloudBanks();ocean();}material=1;drawIslands();coastDetails();coastBreakers();material=1;ashglassKeep();material=2;whale();material=0;impactWake();material=3;wave();material=0;magic();skyMantas();skyDragon();flightClouds();paint(true);material=4;mount();paint(true);material=0;rain();if(cloudCover>.01){ctx.fillStyle="rgba(191,208,214,"+(.64*cloudCover)+")";ctx.fillRect(0,0,width,height)}}
 function loop(now){raf=0;const dt=last?Math.min((now-last)/1000,.05):0;last=now;if(mode==="fly"){t+=dt;update(dt)}render();if(mode==="fly")request()}
 resize();new ResizeObserver(resize).observe(canvas);
 </script></body></html>
