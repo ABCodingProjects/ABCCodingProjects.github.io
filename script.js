@@ -201,7 +201,7 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// The curved profile tips toward the blade on contact.
+// Arc seats the crown of a voxel sculpture with each strike.
 function drawStudioForge(ctx, w, h, time) {
   const beat = time / 1.85 + .25;
   const phase = beat % 1;
@@ -247,11 +247,11 @@ function drawStudioForge(ctx, w, h, time) {
     ctx.closePath();
     ctx.fill();
   }
-  const ink = "#202725";
-  const charcoal = "#39413c";
-  const wash = "#b7b9ad";
+  const ink = "#ffab62";
+  const charcoal = "#db783e";
+  const wash = "#374049";
   const angle = -lift * 1.48;
-  const grip = d => [84 + d * Math.cos(angle), 59 + d * Math.sin(angle)];
+  const grip = d => [84 + d * Math.cos(angle), 46 + d * Math.sin(angle)];
   const lean = 3 * (1 - lift);
 
   // Dry, offset impressions beneath the feet and the trestle.
@@ -269,7 +269,7 @@ function drawStudioForge(ctx, w, h, time) {
   ctx.save();
   ctx.translate(55,61);
   ctx.rotate((1 - lift) * .13);
-  // Uneven parallel marks leave slivers of paper between the torso planes.
+  // Uneven parallel marks leave negative space between the torso planes.
   mark(-5,2,10,-9,6,ink);
   mark(-5,-3,13,-17,6.6,charcoal);
   mark(-3,-9,16,-23,6.8,ink);
@@ -283,30 +283,59 @@ function drawStudioForge(ctx, w, h, time) {
   mark(69,60 - lift * 9,...grip(2),2.7,ink);
 
   // The bench uses the same broad diagonal marks and spare, splayed legs.
-  mark(101,73,92,94,3.2,ink);
-  mark(143,73,146,94,3.1,ink);
-  mark(96,84,119,74,1.8,charcoal);
-  mark(90,75,156,71,4.4,ink);
-  mark(98,77,149,74,2.1,charcoal);
-  contour(87,70, [[99,70,134,71,157,65],[150,71,127,73,100,72],[96,71,91,72,87,71]], "#ac572c");
-
+  mark(101,73,92,94,3.2,"#8897a2");
+  mark(143,73,146,94,3.1,"#8897a2");
+  mark(96,84,119,74,1.8,"#546574");
+  mark(90,75,156,71,4.4,"#8897a2");
+  mark(98,77,149,74,2.1,"#546574");
+  // Seat the top block under the hammer, then relay the glow across the bench.
+  function block(x, y, light) {
+    const radius = 5.7;
+    function face(points, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + points[0], y + points[1]);
+      for (let j = 2; j < points.length; j += 2) ctx.lineTo(x + points[j], y + points[j + 1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const r = radius;
+    face([-r,0, 0,2.7, 0,8.7, -r,6], "#aa6136");
+    face([0,2.7, r,0, r,6, 0,8.7], "#6f4733");
+    face([-r,0, 0,-2.7, r,0, 0,2.7], "#e6a468");
+    ctx.save();
+    ctx.globalAlpha = light;
+    face([-r,0, 0,-2.7, r,0, 0,2.7], "#fff4ce");
+    ctx.restore();
+  }
+  for (let i = 0; i < 4; i++) {
+    const pulse = Math.max(0, 1 - Math.abs(after * 5 - Math.abs(i - 1)) * 2);
+    block(109 + i * 11.8, 64.5, phase >= hit ? pulse : 0);
+  }
+  const hover = phase < hit ? 2 * Math.sin(Math.PI * phase / hit) : 0;
+  block(120.8, 58.4 - hover, heat);
   ctx.save();
-  ctx.translate(84,59);
+  ctx.translate(84,46);
   ctx.rotate(angle);
   mark(-1,0,39,0,2.9,charcoal);
   contour(32,-6, [[34,-7,40,-8,44,-8],[45,-4,45,4,44,9],[41,10,36,10,32,10],[33,4,32,-2,32,-6]], ink);
   ctx.restore();
 
   if (phase >= hit) {
-    ctx.globalAlpha = heat;
-    contour(104,70, [[117,68,137,72,152,67]], "#fff0c8", 1.4);
-    ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, after * 1.7));
-    for (let i = 0; i < 3; i++) {
-      ctx.save();
-      ctx.translate(121,67);
-      ctx.rotate(-.75 + i * .78);
-      contour(0,-9, [[-1,-13,2,-15,2,-19]], "#aa602e", 1.2);
-      ctx.restore();
+    // Pixel fragments travel down separate paths with short, fading afterimages.
+    for (let i = 0; i < 8; i++) {
+      const t = Math.max(0, after - (i % 3) * .035);
+      const direction = -2.88 + i * .36;
+      const speed = 17 + (i * 7 % 16);
+      const size = i % 3 === 0 ? 2.1 : 1.3;
+      for (let echo = 2; echo >= 0; echo--) {
+        const u = Math.max(0, t - echo * .055);
+        const x = 121 + Math.cos(direction) * speed * u;
+        const y = 56 + Math.sin(direction) * speed * u + 9 * u * u;
+        ctx.globalAlpha = (1 - after) * (1 - echo * .34);
+        ctx.fillStyle = i % 3 === 0 ? "#fff2cd" : "#ffa457";
+        ctx.fillRect(x - size / 2, y - size / 2, size, size);
+      }
     }
   }
   ctx.restore();
