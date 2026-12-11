@@ -84,6 +84,18 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 .home .hero { grid-template-columns: 1fr; padding-block: clamp(1rem, 4vh, 2.5rem) .85rem; }
 .home .eyebrow { margin-bottom: .45rem; }
 .home h1 { font-size: clamp(2.3rem, 5vw, 4.75rem); }
+.lab-wordmark { display: flex; flex-wrap: wrap; align-items: center; gap: .13em .26em; }
+.lab-wordmark svg { display: block; width: auto; height: .78em; fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .lab-wordmark svg { animation: title-resolve .85s steps(6, end) backwards; }
+  .lab-wordmark svg:nth-child(2) { animation-delay: .10s; }
+  .lab-wordmark svg:nth-child(3) { animation-delay: .20s; }
+  @keyframes title-resolve {
+    from { opacity: .58; color: #7cc9ef; filter: blur(2px); transform: translateY(.045em); }
+    55% { opacity: .92; color: #b6e6ff; filter: blur(.8px); transform: translateY(.015em); }
+    to { opacity: 1; filter: blur(0); transform: translateY(0); }
+  }
+}
 .home .divisions { padding-block: .5rem 2rem; }
 .home .divisions h2 { font-size: 1.05rem; letter-spacing: -.02em; }
 .home .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 1.5vw, 1rem); margin-top: .75rem; }
@@ -131,6 +143,7 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   .header-inner nav[data-collapsed] { display: none; }
 }
 @media (max-width: 32rem) {
+  .lab-wordmark svg { height: .65em; }
   .card-grid { grid-template-columns: 1fr; }
   .card .art { min-height: 10rem; }
 }
