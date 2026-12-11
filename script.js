@@ -25,65 +25,6 @@ document.querySelector(".site-header").addEventListener("keydown", event => {
 mobile.addEventListener("change", syncMenu);
 syncMenu();
 
-function buildBlockTitle(heading) {
-  const clean = heading.querySelector(".title-clean");
-  const layer = document.createElement("span");
-  layer.className = "title-blocks";
-  layer.setAttribute("aria-hidden", "true");
-  for (const word of clean.textContent.split(" ")) {
-    if (layer.childNodes.length) layer.append(" ");
-    const part = document.createElement("span");
-    part.className = "block-word";
-    part.append(word, document.createElement("canvas"));
-    layer.append(part);
-  }
-  heading.append(layer);
-
-  function render() {
-    const style = getComputedStyle(clean);
-    const size = parseFloat(style.fontSize);
-    const cell = Math.max(3, Math.round(size / 14));
-    for (const part of layer.children) {
-      const canvas = part.lastChild;
-      const box = part.getBoundingClientRect();
-      const cols = Math.ceil(box.width / cell);
-      const rows = Math.ceil(box.height / cell);
-      if (!cols || !rows) return;
-      const mask = document.createElement("canvas");
-      mask.width = cols;
-      mask.height = rows;
-      const sample = mask.getContext("2d");
-      sample.scale(1 / cell, 1 / cell);
-      sample.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
-      sample.letterSpacing = style.letterSpacing;
-      const word = part.firstChild.textContent;
-      const metrics = sample.measureText(word);
-      const baseline = (box.height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
-      sample.fillText(word, 0, baseline);
-      const pixels = sample.getImageData(0, 0, cols, rows).data;
-      canvas.width = Math.ceil(box.width);
-      canvas.height = Math.ceil(box.height);
-      const ctx = canvas.getContext("2d");
-      const tones = ["#a6c3d3", "#bad2de", "#cedfea", "#e4eff5", "#f4faff"];
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          if (pixels[(y * cols + x) * 4 + 3] < 56) continue;
-          const band = .5 + .5 * Math.cos(x * .27 - y * .15);
-          ctx.fillStyle = tones[Math.round(band * (tones.length - 1))];
-          ctx.fillRect(x * cell, y * cell, cell - .28, cell - .28);
-        }
-      }
-    }
-    heading.classList.add("blocks-ready");
-  }
-  render();
-  if ("ResizeObserver" in window) new ResizeObserver(render).observe(heading);
-  else window.addEventListener("resize", render);
-  document.fonts?.ready.then(render);
-}
-const homepageTitle = document.querySelector(".lab-wordmark");
-if (homepageTitle) buildBlockTitle(homepageTitle);
-
 function randomSequence(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -260,7 +201,7 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// A profile smith strikes the blade in the flat silhouette of a rock painting.
+// A two-handed stick figure leans into the strike.
 function drawStudioForge(ctx, w, h, time) {
   const beat = time / 1.85 + .25;
   const phase = beat % 1;
@@ -285,30 +226,53 @@ function drawStudioForge(ctx, w, h, time) {
     ctx.fill();
   }
 
-  // Flat mineral pigments and tapered limbs read like marks on stone.
-  const ochre = "#cc8657";
-  plate(ochre, [40,93, 49,73, 55,62, 63,62, 57,73, 46,91, 48,93]);
-  plate(ochre, [55,64, 63,64, 65,75, 77,90, 82,92, 74,93, 59,78]);
-  plate(ochre, [53,66, 56,49, 63,39, 72,43, 68,54, 61,66]);
-  plate("#e2a370", [63,36, 64,29, 69,26, 76,28, 78,33, 81,35, 76,36, 73,41, 67,40]);
-  plate(ochre, [64,43, 68,41, 75,54, 81,55, 82,60, 71,59]);
-  plate("#a86846", [60,48, 63,49, 66,63, 81,69, 83,72, 62,67]);
-  plate("#9c7159", [81,74, 150,74, 142,80, 128,82, 123,89, 132,93, 100,93, 108,87, 107,82, 92,80]);
-  plate("#f1c89c", [80,70, 98,70, 100,67, 141,67, 160,63, 150,69, 139,72, 100,73, 97,72, 80,72]);
+  function stroke(color, width, points) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.stroke();
+  }
 
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const ink = "#e4e2dd";
+  const shoulderX = 71 - lift * 7;
+  const shoulderY = 48 - lift * 4;
+  stroke(ink, 3.8, [42,91, 47,91, 54,76, 58,66, 69,78, 73,91, 80,91]);
+  stroke(ink, 4, [58,66, shoulderX,shoulderY]);
+  ctx.beginPath();
+  ctx.arc(shoulderX + 3, shoulderY - 10, 6.3, 0, tau);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Both hands follow the rotating handle as the torso leans into contact.
+  const angle = -lift * 1.48;
+  const pivotX = 84;
+  const pivotY = 59;
+  const grip = d => [pivotX + d * Math.cos(angle), pivotY + d * Math.sin(angle)];
+  stroke("#93a1a5", 2.8, [shoulderX,shoulderY, 73,55 - lift * 16, ...grip(13)]);
+  stroke(ink, 3.4, [shoulderX,shoulderY, 70 + 4 * lift,61 - lift * 8, ...grip(4)]);
+
+  plate("#55626a", [86,74, 150,74, 141,80, 127,82, 123,89, 131,92, 102,92, 110,87, 108,82, 98,80]);
+  plate("#ffc98d", [84,70, 99,70, 102,68, 144,68, 159,64, 150,70, 141,73, 102,73, 98,72, 84,72]);
   ctx.save();
-  ctx.translate(80, 58);
-  ctx.rotate(-lift * 1.07);
-  plate(ochre, [-2,-2, 12,-2, 14,2, 6,5, -2,3]);
-  plate("#ddb385", [9,0, 40,1, 41,5, 9,3]);
-  plate("#e9b47d", [32,-5, 44,-7, 48,-4, 47,9, 34,10, 31,6]);
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(angle);
+  stroke("#d39a63", 3.5, [0,0, 37,0]);
+  ctx.fillStyle = "#dee5e7";
+  ctx.beginPath();
+  ctx.roundRect(31, -8, 13, 18, 2.2);
+  ctx.fill();
   ctx.restore();
 
   if (phase >= hit) {
     ctx.globalAlpha = heat;
     ctx.fillStyle = "#ffe2af";
     ctx.fillRect(120 - 20 * after, 68, 2 + 52 * after, 1.2);
-    // Three engraved rays briefly pick up the light from the strike.
+    // Three short rays mark contact with the blade.
     ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, after * 1.7));
     for (let i = 0; i < 3; i++) {
       ctx.save();

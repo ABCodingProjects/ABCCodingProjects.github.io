@@ -92,29 +92,23 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   line-height: 1.06;
   color: #dde7ee;
 }
-.lab-wordmark { position: relative; }
-.title-blocks { position: absolute; inset: 0; color: transparent; visibility: hidden; pointer-events: none; user-select: none; }
-.block-word { display: inline-block; position: relative; }
-.block-word canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.title-clean { display: block; }
 @media (forced-colors: none) {
-  @supports (mask-image: linear-gradient(black, transparent)) {
-    .blocks-ready .title-clean, .blocks-ready .title-blocks {
-      mask-size: 300% 100%;
-      mask-repeat: no-repeat;
-      animation: title-wave 4s linear infinite;
+  @supports (background-clip: text) {
+    .lab-wordmark {
+      background-color: #9eafbd;
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%2080%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22h%22%20x%3D%22-30%25%22%20y%3D%22-70%25%22%20width%3D%22160%25%22%20height%3D%22240%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%224%22%2F%3E%3C%2Ffilter%3E%3ClinearGradient%20id%3D%22a%22%3E%3Cstop%20stop-color%3D%22%23a9d6ea%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%23c7f0ff%22%2F%3E%3Cstop%20offset%3D%22.63%22%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e0f5ff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22url(%23a)%22%3E%3Cpath%20d%3D%22M0%2070C68%2093%2060%20-8%20104%2026S149%2054%20180%208%22%20stroke-width%3D%2219%22%20filter%3D%22url(%23h)%22%2F%3E%3Cpath%20d%3D%22M0%2070C68%2093%2060%20-8%20104%2026S149%2054%20180%208%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M0%2068C62%2099%2063%202%20104%2030S148%2060%20180%2010%22%20stroke-width%3D%221.8%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+      background-repeat: no-repeat;
+      background-size: 64% 105%;
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      animation: title-wisp 5s ease-in-out infinite;
     }
-    .blocks-ready .title-clean {
-      mask-image: linear-gradient(102deg, black 36%, transparent 43% 57%, black 64%);
-    }
-    .blocks-ready .title-blocks {
-      visibility: visible;
-      mask-image: linear-gradient(102deg, transparent 36%, black 43% 57%, transparent 64%);
-    }
-    .home[data-motion-paused] .blocks-ready > span { animation-play-state: paused; }
-    @keyframes title-wave {
-      from { mask-position: 100% center; }
-      to { mask-position: 0% center; }
+    .home[data-motion-paused] .lab-wordmark { animation-play-state: paused; }
+    @keyframes title-wisp {
+      0% { background-position: -185% 48%; }
+      52% { background-position: 55% 62%; }
+      100% { background-position: 285% 35%; }
     }
   }
 }
@@ -170,11 +164,10 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .home:not([data-motion-playing]) .title-blocks { visibility: hidden; }
-  .home:not([data-motion-playing]) .title-clean { mask-image: none; }
+  .home:not([data-motion-playing]) .lab-wordmark { background: none; color: #dde7ee; }
 }
 @media (prefers-reduced-motion: reduce) and (forced-colors: none) {
-  .home[data-motion-playing] .blocks-ready > span { animation: title-wave 4s linear infinite !important; }
+  .home[data-motion-playing] .lab-wordmark { animation: title-wisp 5s ease-in-out infinite !important; }
 }
 
 
