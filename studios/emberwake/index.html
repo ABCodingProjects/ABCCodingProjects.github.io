@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122e3a"><title>Emberwake · Studio Forge</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#122e3a;color:#fff6de;font:16px system-ui,sans-serif}main{position:relative;height:100vh;height:100dvh;min-height:310px;isolation:isolate;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}header,.instruments{position:absolute;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:12px}header{top:max(16px,env(safe-area-inset-top))}a,button{font:600 .85rem system-ui;color:inherit;background:#142c32e8;border:1px solid #96b4ab80;border-radius:4px;padding:.65rem .9rem;text-decoration:none;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #ffde9d;outline-offset:3px}.instruments{bottom:max(18px,env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 1px 5px #061f29;font:600 clamp(.72rem,1.5vw,.95rem) ui-monospace,monospace}.instruments span{padding:.45rem .6rem;background:#102b31d9;border-radius:3px}#panel{position:absolute;left:clamp(20px,6vw,96px);bottom:15%;max-width:min(380px,calc(100% - 40px));padding:20px 24px;background:#0b222ce8;border-left:3px solid #eeb167}h1{font:normal clamp(2.3rem,5.8vw,4.8rem)/1 Georgia,serif;letter-spacing:-.05em;margin:0}p{line-height:1.45;margin:.7rem 0 1rem;color:#e1ebe3}#play{background:#ffd49a;color:#292723;border:0}#toast{position:absolute;left:50%;top:15%;transform:translateX(-50%);margin:0;text-align:center;color:#fff4da;background:#132c35db;padding:.55rem .85rem;border-radius:3px;pointer-events:none}#toast:empty,[hidden]{display:none!important}@media(max-height:450px){#panel{bottom:14%;padding:10px 18px}h1{font-size:2.1rem}p{margin:.35rem 0}}
-</style></head><body><main><canvas aria-label="Third-person creature flight over a volcanic bay"></canvas><header><a href="../">‹ Studio Forge</a><button id="pause" hidden>Pause</button></header><section id="panel"><h1>Emberwake</h1><p id="brief">Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.</p><p>Drag to steer and climb, or use the arrow keys. Dive to gain speed.</p><button id="play">Take flight</button></section><p id="toast" role="status"></p><div class="instruments" hidden><span id="flight"></span><span id="bearing"></span></div></main>
+#fire{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:74px;touch-action:none;user-select:none;border-color:#e7ac68;color:#ffdfad;min-height:46px}
+.instruments #bearing{pointer-events:auto;max-width:62%;font:inherit}#fire.active{background:#874726}.instruments{align-items:flex-end}
+</style></head><body><main><canvas aria-label="Third-person creature flight over a volcanic bay"></canvas><header><a href="../">‹ Studio Forge</a><button id="pause" hidden>Pause</button></header><section id="panel"><h1>Emberwake</h1><p id="brief">Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.</p><p>Drag or use arrow keys to fly. Hold Flame or Space to light the three braziers. Tap the compass to choose a destination.</p><button id="play">Take flight</button></section><p id="toast" role="status"></p><button id="fire" hidden aria-label="Breathe flame">Flame · 100%</button><div class="instruments" hidden><span id="flight"></span><button id="bearing" title="Select next destination" aria-label="Select next destination">Crest</button></div></main>
 <script>
 "use strict";
 const $=s=>document.querySelector(s), canvas=$("canvas"),ctx=canvas.getContext("2d");
@@ -10,14 +12,32 @@ const tau=2*Math.PI, sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.max(a,Math.mi
 let width,height,focal,mode="ready",t=0,last=0,raf=0,turn=0,pitch=0,bank=0,yaw=0,camYaw=0,speed=31,px=44,py=14,pz=-410;
 let camX=0,camY=0,camZ=0,sy=0,cy=1,horizon=0,roll=0,gate=0,rearm=true,notice=0,alive=0,passes=0,drag=null;
 const keys=new Set(), faces=[], isles=[[-220,95,133,149],[-291,8,86,79],[213,170,100,77],[313,-175,73,64],[-298,-319,80,63],[140,425,83,62]];
+// Sites store world positions in metres. Each brazier is reachable along open water.
+const shrines=[
+ {name:"Bay Lantern",x:43,z:-265,y:17},
+ {name:"Cinder Spire",x:-105,z:176,y:62},
+ {name:"Glass Reef",x:462,z:516,y:27}
+];
+const thermal={x:-112,z:148,r:74};
+const waypoints=[shrines[0],{name:"Wave crest",x:0,z:0},{name:"Updraft",...thermal},shrines[1],shrines[2]];
+isles.push([415,600,97,89],[590,479,78,116],[375,502,48,47],[-450,420,123,99],[-548,524,94,119]);
+let emberClock=0,foundVent=false,foundReef=false;
+let breath=false,buttonHeld=false,exhausted=false,fuel=1,embers=[],emission=0,waypoint=0,climb=0,wingPhase=0,thermalLift=0;
+const lit=new Set();
+const chooseWaypoint=()=>{waypoint=(waypoint+1)%waypoints.length;message("Heading for "+waypoints[waypoint].name)};
+$("#bearing").onclick=chooseWaypoint;
+const fireButton=$("#fire");
+fireButton.onpointerdown=e=>{if(mode==="fly"){e.preventDefault();buttonHeld=true;fireButton.setPointerCapture(e.pointerId)}};
+fireButton.onpointerup=fireButton.onpointercancel=fireButton.onlostpointercapture=()=>{buttonHeld=false};
+fireButton.onclick=e=>{if(e.detail===0&&mode==="fly")emission=Math.max(emission,0.35)};
 function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.6);width=r.width;height=r.height;canvas.width=Math.round(width*d);canvas.height=Math.round(height*d);ctx.setTransform(d,0,0,d,0,0);focal=Math.min(height*.91,width*1.16);render()}
 function wrap(a){return Math.atan2(sin(a),cos(a))}
 function message(s){$("#toast").textContent=s;notice=3}
-function change(next){mode=next;keys.clear();drag=null;turn=pitch=0;$("#panel").hidden=next==="fly";$("#pause").hidden=next!=="fly";$(".instruments").hidden=next==="ready";$("#play").textContent=next==="paused"?"Resume flight":next==="lost"?"Fly again":"Take flight";$("h1").textContent=next==="paused"?"Flight paused":next==="lost"?"Back to the bay":"Emberwake";if(next!=="fly")$("#play").focus();if(next==="fly")canvas.focus();last=0}
-function launch(){if(mode!=="paused"){px=44;py=14;pz=-410;yaw=camYaw=bank=0;speed=31;t=alive=gate=passes=0;rearm=true;$("#brief").textContent="Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.";message("Follow the breach ahead")}change("fly");request()}
+function change(next){mode=next;buttonHeld=breath=false;emission=0;fireButton.hidden=next!=="fly";keys.clear();drag=null;turn=pitch=0;$("#panel").hidden=next==="fly";$("#pause").hidden=next!=="fly";$(".instruments").hidden=next==="ready";$("#play").textContent=next==="paused"?"Resume flight":next==="lost"?"Fly again":"Take flight";$("h1").textContent=next==="paused"?"Flight paused":next==="lost"?"Back to the bay":"Emberwake";if(next!=="fly")$("#play").focus();if(next==="fly")canvas.focus();last=0}
+function launch(){if(mode!=="paused"){lit.clear();embers=[];emberClock=0;foundVent=foundReef=false;climb=thermalLift=wingPhase=waypoint=0;fuel=1;exhausted=false;px=44;py=14;pz=-410;yaw=camYaw=bank=0;speed=31;t=alive=gate=passes=0;rearm=true;$("#brief").textContent="Ride a Cinderwing over the volcanic bay. Follow the sea giant and thread the curling wave.";message("Light the Bay Lantern · hold Flame or Space")}change("fly");request()}
 $("#play").onclick=launch;$("#pause").onclick=()=>change("paused");canvas.tabIndex=0;
 function request(){if(!raf)raf=requestAnimationFrame(loop)}
-document.addEventListener("keydown",e=>{if(mode==="fly"&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","a","d","w","s","Escape","p"].includes(e.key)){e.preventDefault();if(["Escape","p"].includes(e.key))change("paused");else keys.add(e.key)}});
+document.addEventListener("keydown",e=>{if(mode==="fly"&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","a","d","w","s","Escape","p"," "].includes(e.key)){e.preventDefault();if(["Escape","p"].includes(e.key))change("paused");else keys.add(e.key)}});
 document.addEventListener("keyup",e=>keys.delete(e.key));
 canvas.onpointerdown=e=>{if(mode==="fly"&&!drag){drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};canvas.setPointerCapture(e.pointerId)}};
 canvas.onpointermove=e=>{if(drag?.id===e.pointerId){drag.dx=clamp((e.clientX-drag.x)/52,-1,1);drag.dy=clamp((drag.y-e.clientY)/52,-1,1)}};
@@ -30,7 +50,23 @@ function update(dt){
  turn=mix(turn,clamp((drag?.dx||0)+axis(["ArrowRight","d"],["ArrowLeft","a"]),-1,1),response);
  pitch=mix(pitch,clamp((drag?.dy||0)+axis(["ArrowUp","w"],["ArrowDown","s"]),-1,1),response);
  bank=mix(bank,turn*.81,response);yaw+=turn*1.22*dt;camYaw+=wrap(yaw-camYaw)*(1-Math.exp(-5*dt));
- speed=mix(speed,32-pitch*12,1-Math.exp(-1.4*dt));const prevZ=pz;px+=sin(yaw)*speed*dt;pz+=cos(yaw)*speed*dt;py=clamp(py+pitch*21*dt,2.2,160);
+ // Pitch exchanges height and speed; neutral flight retains momentum through a pullout.
+ const ventDistance=Math.hypot(px-thermal.x,pz-thermal.z);
+ thermalLift=Math.max(0,1-(ventDistance/thermal.r)**2)*clamp(1-py/180,0,1);
+ const flightAngle=pitch*.65;
+ const liftTarget=speed*sin(flightAngle)+thermalLift*27-Math.abs(bank)*1.8;
+ climb=mix(climb,liftTarget,1-Math.exp(-2.5*dt));
+ speed=clamp(speed+((33-speed)*.25-10*sin(flightAngle)-1.4*bank*bank)*dt,19,57);
+ const prevZ=pz,forward=speed*cos(flightAngle);
+ px+=sin(yaw)*forward*dt;pz+=cos(yaw)*forward*dt;py=clamp(py+climb*dt,2.2,175);
+ if(py<=2.2)climb=Math.max(0,climb);
+ wingPhase+=dt*(2.6+2*Math.max(0,pitch)+.5*Math.abs(bank));
+ if(thermalLift>.24&&!foundVent){
+   foundVent=true;message("Cinder updraft · spread your wings and ride the lift");
+   if(waypoints[waypoint].name==="Updraft")waypoint=waypoints.indexOf(shrines[1]);
+ }
+ if(!foundReef&&Math.hypot(px-460,pz-510)<165){foundReef=true;message("Glass Reef · follow the sky mantas")}
+ updateFire(dt);
  const range=Math.hypot(px,pz);if(range<320)gate=Math.min(1,gate+dt*.32);
  if(range>70)rearm=true;
  if(rearm&&gate>.85&&prevZ*pz<=0&&Math.abs(px)<48){
@@ -40,10 +76,18 @@ function update(dt){
    else message(py>waveRadius?"Over the crest · circle back for the low line":"Around the swell · turn back for the low line");
  }
  for(const [x,z,r,h] of isles){const ground=h*Math.max(0,1-Math.hypot(px-x,pz-z)/r);if(py<ground+1){crash("You brushed the volcanic slope. Bank earlier or climb along the coast.");return}}
- if(range>750){crash("You reached the edge of the bay. Launch again to find the sea giant.");return}
+ if(range>1110){
+   const homeward=Math.atan2(-px,-pz);
+   yaw+=clamp(wrap(homeward-yaw),-1.8*dt,1.8*dt);
+   if(range>1190){px*=1190/range;pz*=1190/range}
+   if(notice<=0)message("Offshore wind · banking back toward the islands");
+ }
  if(notice>0&&(notice-=dt)<=0)$("#toast").textContent="";
- $("#flight").textContent=Math.round(speed*3.6)+" km/h · "+Math.round(py)+" m";
- const delta=wrap(Math.atan2(-px,-pz)-yaw);$("#bearing").textContent=(Math.abs(delta)<.25?"↑":delta<0?"←":"→")+" Crest · "+Math.round(range)+" m";
+ $("#flight").textContent=Math.round(speed*3.6)+" km/h · "+Math.round(py)+" m · "+lit.size+"/3 lit";
+ const target=waypoints[waypoint], dx=target.x-px,dz=target.z-pz;
+ const delta=wrap(Math.atan2(dx,dz)-yaw);
+ $("#bearing").textContent=(Math.abs(delta)<.25?"↑":delta<0?"←":"→")+" "+target.name+" · "+Math.round(Math.hypot(dx,dz))+" m";
+ if(thermalLift>.18)$("#flight").textContent+=" · ↑ thermal";
 }
 function project(p){const dx=p[0]-camX,dz=p[2]-camZ,z=dx*sy+dz*cy;if(z<1)return null;const x=(dx*cy-dz*sy)*focal/z,y=-(p[1]-camY)*focal/z;return [width*.5+x*cos(roll)-y*sin(roll),horizon+x*sin(roll)+y*cos(roll),z]}
 function face(pts,color){const proj=pts.map(project);if(proj.some(v=>!v))return; if(proj.every(v=>v[0]<0)||proj.every(v=>v[0]>width)||proj.every(v=>v[1]<0)||proj.every(v=>v[1]>height))return;faces.push({pts:proj,z:proj.reduce((a,v)=>a+v[2],0)/proj.length,color})}
@@ -56,7 +100,35 @@ function sky(){
  ctx.fillStyle="#586c71";ctx.beginPath();ctx.moveTo(-width,0);for(let x=-width;x<=width+12;x+=12){const a=camYaw+Math.atan(x/focal);ctx.lineTo(x,-height*(.015+.06*Math.abs(sin(a*7)+.48*sin(a*19)+.15*sin(a*41))))}ctx.lineTo(width,height);ctx.lineTo(-width,height);ctx.fill();
  const ocean=ctx.createLinearGradient(0,0,0,height*.78);ocean.addColorStop(0,"#91a8a1");ocean.addColorStop(.16,"#578b8a");ocean.addColorStop(.49,"#285f68");ocean.addColorStop(1,"#123b4b");ctx.fillStyle=ocean;ctx.fillRect(-width*2,0,width*4,height*2);ctx.restore();
 }
+function cloudBanks(){
+ // Seeded bands of overlapping cloud lobes hold their shape as the pilot turns.
+ ctx.save();
+ ctx.translate(width/2,horizon);ctx.rotate(roll);
+ for(let j=0;j<15;j++){
+   const bearing=j*tau/15+.10*sin(j*3)+t*.002;
+   const diff=wrap(bearing-camYaw);
+   if(Math.abs(diff)>1.25)continue;
+   const x=Math.tan(diff)*focal,y=-height*(.14+.22*(.5+.5*sin(j*12.3)));
+   const size=height*(.025+.025*(.5+.5*cos(j*8)));
+   const mist=ctx.createLinearGradient(0,y-size*2,0,y+size);
+   mist.addColorStop(0,"#ffe0b951");mist.addColorStop(.48,"#d1c5b766");mist.addColorStop(1,"#778e9130");
+   ctx.fillStyle=mist;ctx.beginPath();ctx.moveTo(x-size*4,y);
+   ctx.bezierCurveTo(x-size*3,y-size*.4,x-size*3,y-size*1.1,x-size*1.5,y-size*.7);
+   ctx.bezierCurveTo(x-size,y-size*2.4,x+size*.7,y-size*1.8,x+size,y-size*.8);
+   ctx.bezierCurveTo(x+size*2,y-size*1.2,x+size*2.6,y-size*.3,x+size*4,y);
+   ctx.bezierCurveTo(x+size,y+size*.6,x-size*2,y+size*.3,x-size*4,y);ctx.fill();
+ }
+ ctx.restore();
+}
 function ocean(){
+ // Broad facets undulate below the much smaller foam crests.
+ const seaX=Math.floor(px/36),seaZ=Math.floor(pz/36);
+ function swell(i,j){const x=i*36,z=j*36;return [x,.65*sin(x*.034+z*.049+t*.72)+.45*cos(z*.083-t),z]}
+ for(let j=seaZ-6;j<seaZ+7;j++)for(let i=seaX-6;i<seaX+7;i++){
+   const a=swell(i,j),b=swell(i+1,j),c=swell(i+1,j+1),d=swell(i,j+1);
+   if(a[1]-c[1]>.25)face([a,b,c],"#97cfb90f");
+   if(d[1]-b[1]>.35)face([a,c,d],"#113e4d16");
+ }
  const x0=Math.floor(px/22),z0=Math.floor(pz/20);
  for(let iz=-13;iz<=13;iz++)for(let ix=-13;ix<=13;ix++){const i=x0+ix,j=z0+iz,seed=sin(i*127+j*31),x=i*22+seed*8,z=j*20+sin(i*17+j*77)*8;
  const crest=sin(t*1.3+x*.043+z*.12);if(crest<-.5)continue;const len=3+5*(1+crest);face([[x,.35,z],[x+len,.55,z+.5],[x+len*.7,.36,z+1.4],[x-1,.3,z+.8]],crest>.86?"#b3d5c579":"#80b4ab65")}
@@ -67,11 +139,11 @@ function island(x,z,r,h){
  for(let j=0;j<n;j++)for(const [outer,inner] of [[1,.52],[.52,.16]]){const a=point(j,outer),b=point(j+1,outer),c=point(j+1,inner),d=point(j,inner);face([a,b,c],colors[j%6]);face([a,c,d],colors[(j+1)%6]);if(h>120&&(j===8||j===10)){const mid=(u,v,s)=>u.map((k,i)=>mix(k,v[i],s));face([mid(a,b,.47),mid(a,b,.52),mid(d,c,.36),mid(d,c,.32)],"#fd9960")}}
  face(Array.from({length:n},(_,j)=>point(j,.16)),"#eea06d");
 }
-function whale(){const rise=gate?Math.sin(Math.min(1,gate)*Math.PI/2):0,xc=-58,yc=-15+rise*21+sin(t*.64)*2,zc=27;
+function whale(){const rise=gate?Math.sin(Math.min(1,gate)*Math.PI/2):0,xc=-58+sin(t*.11)*11,yc=-15+rise*21+sin(t*.64)*3,zc=27+sin(t*.13)*11;
  const ring=(j,i)=>{const a=j*Math.PI/7,b=i*tau/12;return [xc+cos(a)*36,yc+sin(a)*sin(b)*13+cos(a)*5,zc+sin(a)*cos(b)*13]};
  for(let j=0;j<7;j++)for(let i=0;i<12;i++){let col=["#214950","#315d64","#467478","#527e80","#38666e","#28535d","#203f4d","#193e49","#254c57","#335868","#446a70","#315660"][i];face([ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)],col)}
  for(let j=0;j<4;j++){const x=xc-19+j*9,y=yc+10+sin(j)*3;face([[x,y,zc],[x-7,y+8-j,zc-1],[x+4,y,zc-3]],"#c6b386")}
- face([[xc-31,yc,zc],[xc-53,yc+11,zc-13],[xc-43,yc+12,zc+1],[xc-51,yc+15,zc+14]],"#365f66");
+ face([[xc-31,yc,zc],[xc-53,yc+11+6*sin(t*1.2),zc-13],[xc-43,yc+12,zc+1],[xc-51,yc+15+6*sin(t*1.2),zc+14]],"#365f66");
  face([[xc+4,yc+3,zc-10],[xc-12,yc+8,zc-32],[xc-7,yc-1,zc-16]],"#3f7077");
  face([[xc+27,yc+5,zc-9],[xc+30,yc+5.6,zc-8],[xc+28,yc+4,zc-9]],"#ffdb8d");
 }
@@ -96,25 +168,114 @@ function wave(){
 function mount(){
  const bird=(x,y,z)=>{const bx=x*cos(bank)+y*sin(bank),by=y*cos(bank)-x*sin(bank);return [px+bx*cos(yaw)+z*sin(yaw),py+by+z*pitch*.25,pz-bx*sin(yaw)+z*cos(yaw)]};
  const patch=(points,col)=>face(points.map(v=>bird(...v)),col);
- const flap=sin(t*(pitch>.2?5:3.1))*(.46+.52*Math.max(pitch,0));
+ const flap=sin(wingPhase)*(.4+.52*Math.max(pitch,0));
  for(const d of [-1,1]){
  const root=[d*.65,.35,.6],elbow=[d*3.3,1.45+flap,1.25],tip=[d*6.9,1.1+2.6*flap,-.9],notch=[d*4.8,.55+1.4*flap,-1.05],heel=[d*2.8,.2+flap,-2.3];
  const joint=[d*3.7,.8+flap,-.3],inner=[d*1.6,.4,-1.42];
- patch([root,elbow,joint],"#dda56d");patch([root,joint,heel],"#bf7048");
+ patch([root,elbow,joint],thermalLift>.15?"#ffd780":"#dda56d");patch([root,joint,heel],"#bf7048");
  patch([elbow,[d*5.7,1.25+2*flap,.2],tip],"#db9d67");
  patch([joint,heel,inner],"#a45d46");patch([elbow,tip,notch],"#e7b07b");patch([elbow,notch,joint],"#d58d62");patch([joint,notch,heel],"#ae5b47");patch([root,heel,[d*.7,0,-1.7]],"#83493f");
  patch([root,elbow,[d*3.4,1.32+flap,1.02]],"#ffcb83");
  }
- patch([[-.86,.1,.85],[0,.92,1.8],[.86,.1,.85],[0,-.5,-2.6]],"#a55a40");
- patch([[-.86,.1,.85],[0,.92,1.8],[0,.5,-2.4]],"#eea369");patch([[.86,.1,.85],[0,.92,1.8],[0,.5,-2.4]],"#c37448");
- const tail=[sin(t*2)*.5,.22,-4.3];patch([[-.55,.15,-1.4],[.55,.15,-1.4],tail],"#a45c46");patch([tail,[-.75,.3,-4.75],[0,.35,-4.55],[.7,.3,-4.7]],"#ffbc72");
- patch([[-.4,.56,1.1],[0,1.48,2.9],[.46,.76,2.25],[0,.65,3.7]],"#ecad76");
- for(const d of [-1,1])patch([[d*.3,1,2.1],[d*.59,1.92,1.77],[d*.12,1.31,2.56]],"#ffe5ad");
- patch([[-.36,.68,-.5],[-.28,1.47,.05],[.29,1.45,.09],[.42,.7,-.55]],"#273e46");
- patch([[-.24,1.43,.03],[-.21,1.82,.14],[.09,1.98,.19],[.27,1.73,.22],[.21,1.46,.1]],"#403a34");
- patch([[-.25,1.36,-.04],[.22,1.37,-.05],[-.18,1.12,-1.35]],"#ed754d");
+ // Model each section across the spine so the neck, breast and tail have volume
+ // in a bank. The head stays slightly steadier than the wing joints.
+ const hide=["#e6a467","#da915a","#ba714a","#925243","#794734","#9e5a3d","#c78254","#eab277"];
+ function loft(sections,tones){
+   const n=tones.length;
+   const point=(s,i)=>[s[0]+s[3]*cos(i*tau/n),s[1]+s[4]*sin(i*tau/n),s[2]];
+   for(let j=1;j<sections.length;j++)for(let i=0;i<n;i++){
+     patch([point(sections[j-1],i),point(sections[j],i),point(sections[j],i+1),point(sections[j-1],i+1)],tones[i]);
+   }
+ }
+ const sway=sin(wingPhase*.52)*.28-bank*.55;
+ loft([[2*sway,.22,-5.2,.07,.07],[sway,.12,-4,.22,.17],[0,.09,-2,.52,.37],
+   [0,.24,-.65,.9,.65],[0,.46,.65,.87,.7],[0,.67,1.45,.61,.52],
+   [0,.98,2.1,.36,.43],[0,1.28,2.76,.45,.43],[0,1.19,3.3,.37,.24],[0,1.12,3.8,.09,.08]],hide);
+ for(const d of [-1,1]){
+   patch([[sway,.16,-4],[2*sway+d*.82,.28,-4.96],[2*sway,.24,-5.2]],"#dfa063");
+   patch([[d*.32,1.48,2.91],[d*.74,2.1,1.91],[d*.12,1.56,2.46]],"#f7d6a0");
+   patch([[d*.65,.12,-.5],[d*.93,-.52,-1.4],[d*.71,-.65,-2.06],[d*.48,-.2,-1.26]],"#985d48");
+   // Long membrane ribs pick up the warm sunset on the downstroke.
+   patch([[d*3.3,1.45+flap,1.25],[d*4.8,.55+1.4*flap,-1.05],[d*3.38,1.42+flap,1.22]],"#f1bd84");
+   patch([[d*3.3,1.45+flap,1.25],[d*2.8,.2+flap,-2.3],[d*3.23,1.42+flap,1.21]],"#e6ac77");
+ }
+ loft([[0,.84,-.73,.55,.12],[0,.94,-.17,.63,.16],[0,.99,.15,.48,.11]],["#634636","#785338","#875c3d","#594335","#554638","#634c39"]);
+ loft([[0,1.08,-.52,.34,.24],[0,1.39,-.23,.38,.31],[0,1.55,.11,.29,.21]],["#3b5758","#334c50","#263f45","#233942","#30444a","#42575a"]);
+ loft([[0,1.66,-.18,.19,.21],[0,1.74,.01,.26,.26],[0,1.69,.22,.18,.18]],["#705648","#816955","#735644","#493d35","#55463c","#645344"]);
+ patch([[-.27,1.55,-.24],[.21,1.52,-.24],[sway*.65-.15,1.26,-1.47],[sway*.6-.36,1.22,-1.02]],"#df704c");
 }
-function render(){if(!width)return;sy=sin(camYaw);cy=cos(camYaw);camX=px-sy*15;camY=py+5.3;camZ=pz-cy*15;horizon=height*(.395+pitch*.11);roll=-bank*.13;sky();ocean();for(const i of isles)island(...i);whale();wave();paint();mount();paint()}
+function updateFire(dt){
+ const wanted=keys.has(" ")||buttonHeld||emission>0;
+ emission=Math.max(0,emission-dt);
+ breath=wanted&&!exhausted&&fuel>0;
+ fuel=clamp(fuel+(breath?-.38:.24)*dt,0,1);
+ if(fuel<=0)exhausted=true;
+ if(fuel>=.45)exhausted=false;
+ fireButton.textContent=(exhausted?"Cooling":"Flame")+" · "+Math.round(fuel*100)+"%";
+ fireButton.classList.toggle("active",breath);
+ if(breath){
+   // The same cone drives the flame stream and brazier ignition.
+   const slope=sin(pitch*.65);
+   for(const shrine of shrines){
+     if(lit.has(shrine.name))continue;
+     const dx=shrine.x-px,dz=shrine.z-pz;
+     const along=dx*sin(yaw)+dz*cos(yaw),side=dx*cos(yaw)-dz*sin(yaw);
+     if(along>2&&along<87&&Math.hypot(side,shrine.y-(py+1.6+along*slope))<5+along*.11){
+       lit.add(shrine.name);
+       message(lit.size===3?"The three fires are lit · the archipelago is awake":shrine.name+" kindled · "+lit.size+"/3");
+       if(waypoints[waypoint]===shrine&&lit.size<3)waypoint=shrine===shrines[0]&&!foundVent?2:waypoints.indexOf(shrines.find(s=>!lit.has(s.name)));
+     }
+   }
+   emberClock+=dt;while(emberClock>=1/45&&embers.length<80){emberClock-=1/45;const lateral=sin(t*91)*4;embers.push({x:px+sin(yaw)*4,y:py+1.6,z:pz+cos(yaw)*4,
+     vx:sin(yaw)*122+cos(yaw)*lateral,vy:slope*122+sin(t*83)*3,vz:cos(yaw)*122-sin(yaw)*lateral,life:0})}
+ }
+ for(const e of embers){e.life+=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;e.z+=e.vz*dt}
+ embers=embers.filter(e=>e.life<.72&&e.y>0);
+}
+function shard(x,y,z,r,h,color){
+ const tip=[x,y+h,z],left=[x-r,y,z-r*.6],right=[x+r,y,z-r*.6],back=[x,y,z+r];
+ face([left,right,tip],color);face([right,back,tip],"#46716d");face([back,left,tip],"#365759");
+}
+function magic(){
+ for(const s of shrines){
+   shard(s.x,0,s.z,6,s.y,"#7d8273");
+   const on=lit.has(s.name),glow=on?"#ffc673":"#a1e9de";
+   const a=s.y-1,b=s.y+3,c=s.y+8+sin(t*3)*1.3;
+   face([[s.x,a,s.z],[s.x-3,b,s.z],[s.x,c,s.z],[s.x+3,b,s.z]],glow);
+   if(on)for(let j=0;j<5;j++){const n=(t*.45+j/5)%1;shard(s.x+sin(j+n*3)*2.5,c+n*8,s.z+cos(j)*2,.5,1.3,"#ffd593")}
+ }
+ for(let j=0;j<44;j++){
+   const n=(j/44+t*.065)%1,a=n*9+j*2.4,r=21+13*sin(j*2);
+   const x=thermal.x+r*cos(a),z=thermal.z+r*sin(a),y=5+n*100;
+   face([[x,y,z],[x+2,y+1,z],[x+4,y+3,z+1]],"#ffc978ba");
+ }
+ for(const e of embers){
+   const r=.35+e.life*3, dx=cos(yaw)*r,dz=-sin(yaw)*r;
+   const tail=[e.x-e.vx*.032,e.y-e.vy*.032,e.z-e.vz*.032];
+   face([tail,[e.x+dx,e.y,e.z+dz],[e.x,e.y+r,e.z],[e.x-dx,e.y,e.z-dz]],e.life<.16?"#fff1b0":e.life<.45?"#ffb054":"#ed6c3799");
+ }
+}
+function skyMantas(){
+ for(let j=0;j<4;j++){
+   const a=t*.23+j*.43,x=460+cos(a)*70+j*8,z=500+sin(a)*82,y=46+j*4+sin(a*2)*7;
+   const wing=3*sin(t*2+j);
+   const point=(side,height,front)=>[x+side*cos(a)-front*sin(a),y+height,z+side*sin(a)+front*cos(a)];
+   for(const d of [-1,1]){
+     face([point(0,1,5),point(d*11,wing,-2),point(d*3,0,-3)],"#83cabb");
+     face([point(0,1,5),point(d*3,0,-3),point(0,-1,-7)],"#547f8c");
+   }
+ }
+}
+function coastDetails(){
+ for(const [x,z,r,h] of isles){
+   if(Math.hypot(px-x,pz-z)>650)continue;
+   for(let j=0;j<12;j++){
+     const a=j*2.4+x, distance=r*(.91+.08*sin(j*3.8));
+     shard(x+cos(a)*distance,0,z+sin(a)*distance,3+j%5,8+(j*7)%17,h>110?"#79594a":"#638a7b");
+   }
+ }
+}
+function render(){if(!width)return;sy=sin(camYaw);cy=cos(camYaw);camX=px-sy*15;camY=py+5.3;camZ=pz-cy*15;horizon=height*(.395+pitch*.11);roll=-bank*.13;sky();cloudBanks();ocean();for(const i of isles)island(...i);coastDetails();whale();wave();magic();skyMantas();paint();mount();paint()}
 function loop(now){raf=0;const dt=last?Math.min((now-last)/1000,.05):0;last=now;if(mode==="fly"){t+=dt;update(dt)}render();if(mode==="fly")request()}
 resize();new ResizeObserver(resize).observe(canvas);
 </script></body></html>
