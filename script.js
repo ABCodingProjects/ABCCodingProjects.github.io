@@ -25,6 +25,64 @@ document.querySelector(".site-header").addEventListener("keydown", event => {
 mobile.addEventListener("change", syncMenu);
 syncMenu();
 
+function buildBlockTitle(heading) {
+  const clean = heading.querySelector(".title-clean");
+  const layer = document.createElement("span");
+  layer.className = "title-blocks";
+  layer.setAttribute("aria-hidden", "true");
+  for (const word of clean.textContent.split(" ")) {
+    if (layer.childNodes.length) layer.append(" ");
+    const part = document.createElement("span");
+    part.className = "block-word";
+    part.append(word, document.createElement("canvas"));
+    layer.append(part);
+  }
+  heading.append(layer);
+
+  function render() {
+    const style = getComputedStyle(clean);
+    const size = parseFloat(style.fontSize);
+    const cell = Math.max(3, Math.round(size / 9));
+    for (const part of layer.children) {
+      const canvas = part.lastChild;
+      const box = part.getBoundingClientRect();
+      const cols = Math.ceil(box.width / cell);
+      const rows = Math.ceil(box.height / cell);
+      if (!cols || !rows) return;
+      const mask = document.createElement("canvas");
+      mask.width = cols;
+      mask.height = rows;
+      const sample = mask.getContext("2d");
+      sample.scale(1 / cell, 1 / cell);
+      sample.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+      sample.letterSpacing = style.letterSpacing;
+      const word = part.firstChild.textContent;
+      const metrics = sample.measureText(word);
+      const baseline = (box.height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+      sample.fillText(word, 0, baseline);
+      const pixels = sample.getImageData(0, 0, cols, rows).data;
+      canvas.width = Math.ceil(box.width);
+      canvas.height = Math.ceil(box.height);
+      const ctx = canvas.getContext("2d");
+      const tones = ["#eefcff", "#8fdfff", "#5fb9ef", "#d0f6ff", "#f6fdff"];
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (pixels[(y * cols + x) * 4 + 3] < 56) continue;
+          ctx.fillStyle = tones[(x * 7 + y * 3 + x * y) % tones.length];
+          ctx.fillRect(x * cell, y * cell, cell - .55, cell - .55);
+        }
+      }
+    }
+    heading.classList.add("blocks-ready");
+  }
+  render();
+  if ("ResizeObserver" in window) new ResizeObserver(render).observe(heading);
+  else window.addEventListener("resize", render);
+  document.fonts?.ready.then(render);
+}
+const homepageTitle = document.querySelector(".lab-wordmark");
+if (homepageTitle) buildBlockTitle(homepageTitle);
+
 function randomSequence(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -201,10 +259,9 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// One billet becomes an etched circuit tile over three blows.
+// A ribbon of smoke swings the hammer against a heated blade.
 function drawStudioForge(ctx, w, h, time) {
   const beat = time / 1.85 + .25;
-  const strike = Math.floor(beat) % 3;
   const phase = beat % 1;
   const hit = .62;
   const smooth = x => x * x * (3 - 2 * x);
@@ -227,38 +284,37 @@ function drawStudioForge(ctx, w, h, time) {
     ctx.fill();
   }
 
-  // The smith's visor, apron and gauntlets share the steel of the anvil.
-  plate("#323e49", [24,92, 29,66, 42,54, 55,55, 66,68, 61,92]);
-  plate("#596774", [29,66, 42,54, 48,56, 43,64, 34,71]);
-  plate("#ad6842", [43,62, 55,62, 60,91, 39,91]);
-  plate("#657280", [35,45, 37,33, 45,27, 56,29, 61,37, 57,51, 49,56, 40,52]);
-  plate("#283541", [39,36, 47,30, 55,32, 59,37, 53,49, 44,50]);
-  plate("#ffbc73", [46,38, 60,36, 57,41, 46,43]);
-  plate("#445361", [51,57, 58,55, 70,60, 80,55, 85,62, 70,70, 56,66]);
+  // A single curling ribbon suggests the smith leaning into the swing.
+  const breath = Math.sin(time * 1.6) * 2;
+  const smoke = ctx.createLinearGradient(30, 90, 81, 45);
+  smoke.addColorStop(0, "#242932");
+  smoke.addColorStop(.52, "#727c8a");
+  smoke.addColorStop(1, "#ded5c5");
+  ctx.fillStyle = smoke;
+  ctx.beginPath();
+  ctx.moveTo(19, 92);
+  ctx.bezierCurveTo(59, 79, 26 + breath, 54, 52, 37);
+  ctx.bezierCurveTo(66, 28, 74, 39, 65, 49);
+  ctx.bezierCurveTo(66, 40, 59, 40, 55, 48);
+  ctx.bezierCurveTo(47, 65, 66, 81, 19, 92);
+  ctx.fill();
+  ctx.strokeStyle = "#a5b2bc";
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.moveTo(44, 80);
+  ctx.bezierCurveTo(60, 72, 57, 51 - lift * 3, 80, 58);
+  ctx.stroke();
 
-  // A continuous horn and narrow waist keep the anvil legible at thumbnail size.
-  plate("#4c5964", [89,77, 158,77, 150,85, 134,87, 131,92, 139,96, 104,96, 113,91, 111,86, 99,84]);
-  plate("#98a6ac", [89,77, 158,77, 154,80, 94,80]);
-  ctx.fillStyle = "#a66f43";
-  ctx.fillRect(32, 96, 116, .8);
-
-  // Lift the completed tile into a few luminous pixels before the next cycle.
-  const release = strike === 2 ? smooth(Math.max(0, (after - .28) / .72)) : 0;
-  ctx.save();
-  ctx.translate(0, -12 * release);
-  ctx.globalAlpha = 1 - release;
-  plate("#93583e", [108,71, 133,71, 139,75, 138,77, 107,77, 103,74]);
-  plate("#ffad64", [109,69, 132,69, 138,73, 104,73]);
-  ctx.strokeStyle = "#fff2c1";
-  ctx.lineWidth = 1.25;
-  const traces = strike + (phase >= hit ? 1 : 0);
-  for (let i = 0; i < traces; i++) {
-    const x = 110 + i * 7;
-    ctx.beginPath();
-    ctx.moveTo(x, 72); ctx.lineTo(x + 2, 70); ctx.lineTo(x + 5, 70);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // The dark anvil gives the blade one uninterrupted line of silhouette.
+  plate("#48515b", [78,74, 154,74, 146,80, 129,83, 125,90, 134,94, 99,94, 108,88, 106,82, 94,81]);
+  plate("#96a2ab", [78,74, 154,74, 151,76, 84,76]);
+  const steel = ctx.createLinearGradient(88, 72, 159, 72);
+  steel.addColorStop(0, "#a17e67");
+  steel.addColorStop(.45, "#ffb369");
+  steel.addColorStop(.72, "#ffda9c");
+  steel.addColorStop(1, "#c9e9ed");
+  plate(steel, [80,70, 97,70, 100,67, 141,67, 162,63, 150,70, 141,73, 99,73, 96,72, 80,72]);
+  plate("#fff1cc", [102,72, 143,70, 162,63, 150,70, 141,73, 100,73]);
 
   ctx.save();
   ctx.translate(80, 58);
@@ -274,10 +330,10 @@ function drawStudioForge(ctx, w, h, time) {
   if (phase >= hit) {
     ctx.globalAlpha = heat;
     ctx.fillStyle = "#ffe3a9";
-    ctx.fillRect(122 - 32 * after, 77, 2 + 63 * after, 2);
+    ctx.fillRect(121 - 22 * after, 69, 2 + 54 * after, 1.5);
     ctx.globalAlpha = 1 - after;
-    for (let i = 0; i < 9; i++) {
-      const angle = -2.85 + i * .32;
+    for (let i = 0; i < 6; i++) {
+      const angle = -2.8 + i * .48;
       const range = after * (21 + (i * 11 % 24));
       ctx.fillStyle = i % 3 ? "#ffac60" : "#fff0c4";
       ctx.fillRect(121 + Math.cos(angle) * range, 69 + Math.sin(angle) * range + 12 * after * after, 2.1, 1.8);
