@@ -159,6 +159,8 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   .header-inner nav[data-collapsed] { display: none; }
 }
 @media (max-width: 32rem) {
+  .home .card .art { height: clamp(2.75rem, 9vh, 4.5rem); }
+  .home .card-copy { column-gap: .15rem; }
   .card-grid { grid-template-columns: 1fr; }
   .card .art { min-height: 10rem; }
 }

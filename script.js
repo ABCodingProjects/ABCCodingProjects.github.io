@@ -201,7 +201,7 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// A two-handed stick figure leans into the strike.
+// The curved profile tips toward the blade on contact.
 function drawStudioForge(ctx, w, h, time) {
   const beat = time / 1.85 + .25;
   const phase = beat % 1;
@@ -217,68 +217,55 @@ function drawStudioForge(ctx, w, h, time) {
   ctx.translate((w - 178 * scale) / 2, (h - 100 * scale) / 2);
   ctx.scale(scale, scale);
 
-  function plate(color, points) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(points[0], points[1]);
-    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  function stroke(color, width, points) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(points[0], points[1]);
-    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
-    ctx.stroke();
-  }
-
+  // Arc is built from overlapping curved planes. The open contour follows the hammer.
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const ink = "#e4e2dd";
-  const shoulderX = 71 - lift * 7;
-  const shoulderY = 48 - lift * 4;
-  stroke(ink, 3.8, [42,91, 47,91, 54,76, 58,66, 69,78, 73,91, 80,91]);
-  stroke(ink, 4, [58,66, shoulderX,shoulderY]);
-  ctx.beginPath();
-  ctx.arc(shoulderX + 3, shoulderY - 10, 6.3, 0, tau);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // Both hands follow the rotating handle as the torso leans into contact.
-  const angle = -lift * 1.48;
-  const pivotX = 84;
-  const pivotY = 59;
-  const grip = d => [pivotX + d * Math.cos(angle), pivotY + d * Math.sin(angle)];
-  stroke("#93a1a5", 2.8, [shoulderX,shoulderY, 73,55 - lift * 16, ...grip(13)]);
-  stroke(ink, 3.4, [shoulderX,shoulderY, 70 + 4 * lift,61 - lift * 8, ...grip(4)]);
-
-  plate("#55626a", [86,74, 150,74, 141,80, 127,82, 123,89, 131,92, 102,92, 110,87, 108,82, 98,80]);
-  plate("#ffc98d", [84,70, 99,70, 102,68, 144,68, 159,64, 150,70, 141,73, 102,73, 98,72, 84,72]);
+  function contour(x, y, segments, color, width = 0) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (const segment of segments) ctx.bezierCurveTo(...segment);
+    if (width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    } else {
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
   ctx.save();
-  ctx.translate(pivotX, pivotY);
+  ctx.translate(-2 * lift, -lift);
+  contour(26,87, [[49,85,39,58,59,41],[73,30,86,43,74,52],[56,62,77,92,26,87]], "#518885");
+  contour(39,83, [[66,76,43,51,65,36],[74,30,72,20,64,20],[47,18,39,39,48,52],[57,64,49,77,39,83]], "#c67854");
+  contour(60,23, [[77,15,79,31,72,37],[68,42,77,39,78,43],[69,50,63,47,57,54],[64,43,54,35,60,23]], "#ebc999");
+  contour(53,37, [[60,32,65,32,70,33],[64,39,58,40,53,37]], "#302925");
+  contour(27,88, [[48,92,64,84,62,72],[60,61,68,55,72,54]], "#e9d7bd", 1.7);
+  ctx.restore();
+
+  const angle = -lift * 1.48;
+  const gripX = 84 + 9 * Math.cos(angle);
+  const gripY = 59 + 9 * Math.sin(angle);
+  contour(51,61, [[65,70,73,41 - 6 * lift,gripX,gripY]], "#e7d7c2", 3.1);
+  contour(85,75, [[101,72,138,76,151,73],[147,81,127,80,125,85],[122,90,130,90,133,93],[124,95,108,94,100,93],[115,86,106,82,100,81],[94,80,87,78,85,75]], "#58696b");
+  contour(83,70, [[104,68,140,71,160,63],[150,75,119,74,102,72],[95,71,87,74,83,70]], "#ffd096");
+
+  ctx.save();
+  ctx.translate(84, 59);
   ctx.rotate(angle);
-  stroke("#d39a63", 3.5, [0,0, 37,0]);
-  ctx.fillStyle = "#dee5e7";
-  ctx.beginPath();
-  ctx.roundRect(31, -8, 13, 18, 2.2);
-  ctx.fill();
+  contour(0,0, [[10,-3,25,3,38,0]], "#d69c70", 3.2);
+  contour(31,-7, [[34,-9,44,-10,46,-6],[47,-2,45,5,46,8],[41,11,33,11,32,8],[33,3,29,-3,31,-7]], "#ede1ce");
   ctx.restore();
 
   if (phase >= hit) {
     ctx.globalAlpha = heat;
-    ctx.fillStyle = "#ffe2af";
-    ctx.fillRect(120 - 20 * after, 68, 2 + 52 * after, 1.2);
-    // Three short rays mark contact with the blade.
+    contour(104,70, [[117,68,137,72,152,67]], "#fff0c8", 1.4);
     ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, after * 1.7));
     for (let i = 0; i < 3; i++) {
       ctx.save();
-      ctx.translate(121, 67);
-      ctx.rotate(-.6 + i * .69);
-      plate("#efbd88", [-.8,-11, 0,-18 - i % 2 * 3, 1.4,-12]);
+      ctx.translate(121,67);
+      ctx.rotate(-.75 + i * .78);
+      contour(0,-9, [[-1,-13,2,-15,2,-19]], "#eebd85", 1.4);
       ctx.restore();
     }
   }
@@ -378,7 +365,7 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", drawStudioForge, "Studios animation"],
+  [".art-studios", drawStudioForge, "Studio Forge animation"],
   [".art-signal", signalChart, "chart"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
