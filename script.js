@@ -283,6 +283,10 @@ function mountArt(art, draw, name) {
   }
 
   function sync() {
+    if (draw === waterfall) {
+      document.body.toggleAttribute("data-motion-paused", paused);
+      document.body.toggleAttribute("data-motion-playing", !paused);
+    }
     if (button) button.textContent = (paused ? "Play " : "Pause ") + name;
     if (visible && !document.hidden && !paused) {
       if (!frame) frame = requestAnimationFrame(tick);

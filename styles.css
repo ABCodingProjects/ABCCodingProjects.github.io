@@ -92,17 +92,20 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   line-height: 1.06;
   color: #dde7ee;
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (forced-colors: none) {
   @supports ((background-clip: text) or (-webkit-background-clip: text)) {
     .lab-wordmark {
-      background-color: #dde7ee;
-      background-image: linear-gradient(108deg, transparent 39%, #94ceea 46%, #fff 50%, #b7e6fc 53%, transparent 61%);
+      background-color: #91a8bd;
+      background-image: linear-gradient(108deg, transparent 39%, #70cfff 46%, #fff 49%, #fff 51%, #70cfff 54%, transparent 61%);
       background-size: 240% 100%;
       background-repeat: no-repeat;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      animation: title-light-sweep 1.8s cubic-bezier(.3, 0, .3, 1) .15s both;
+      animation: title-light-sweep 3s linear infinite;
+    }
+    .home[data-motion-paused] .lab-wordmark {
+      animation-play-state: paused;
     }
     @keyframes title-light-sweep {
       from { background-position: 100% center; }
@@ -162,6 +165,18 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .lab-wordmark { background: none; color: #dde7ee; }
+}
+@media (prefers-reduced-motion: reduce) and (forced-colors: none) {
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .home[data-motion-playing] .lab-wordmark {
+      background: linear-gradient(108deg, #91a8bd 39%, #70cfff 46%, white 49%, white 51%, #70cfff 54%, #91a8bd 61%) 0 50% / 240% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: title-light-sweep 3s linear infinite !important;
+    }
+  }
 }
 
 
