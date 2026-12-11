@@ -233,33 +233,68 @@ function drawStudioForge(ctx, w, h, time) {
       ctx.fill();
     }
   }
-  const ink = "#e9dfcf";
-  const line = 2.1;
-  const shoulderX = 70 - 6 * lift;
-  const shoulderY = 48 - 4 * lift;
-  const hipX = 57 - 2 * lift;
-  contour(hipX,66, [[48,73,51,88,39,92]], ink, line);
-  contour(hipX,66, [[71,71,63,89,78,92]], ink, line);
-  contour(hipX,66, [[59,59,shoulderX - 3,57,shoulderX,shoulderY],
-    [shoulderX + 1,46 - 4 * lift,shoulderX + 2,44 - 4 * lift,shoulderX + 2,shoulderY - 3]], ink, line);
-  ctx.beginPath();
-  ctx.arc(shoulderX + 3, shoulderY - 8.7, 5.8, 0, tau);
-  ctx.lineWidth = line;
-  ctx.strokeStyle = ink;
-  ctx.stroke();
-
+  // A chisel-tip mark has a blunt heel and a narrow, slightly lifted end.
+  function mark(x, y, endX, endY, width, color) {
+    const length = Math.hypot(endX - x, endY - y);
+    const nx = -(endY - y) / length * width;
+    const ny = (endX - x) / length * width;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - nx * .32, y - ny * .32);
+    ctx.quadraticCurveTo(x - nx * .7, y - ny * .7, endX - nx * .18, endY - ny * .18);
+    ctx.lineTo(endX + nx * .1, endY + ny * .1);
+    ctx.quadraticCurveTo(x + (endX - x) * .46 + nx * .6, y + (endY - y) * .46 + ny * .6, x + nx * .58, y + ny * .58);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const ink = "#202725";
+  const charcoal = "#39413c";
+  const wash = "#b7b9ad";
   const angle = -lift * 1.48;
-  const grip = distance => [84 + distance * Math.cos(angle), 59 + distance * Math.sin(angle)];
-  contour(shoulderX, shoulderY, [[77,40 - lift * 5,79,61 - lift * 13,...grip(12)]], "#b8b5ab", line);
-  contour(shoulderX, shoulderY, [[68,61 - lift * 7,75,65 - lift * 5,...grip(3)]], ink, line);
-  contour(85,75, [[101,72,138,76,151,73],[147,81,127,80,125,85],[122,90,130,90,133,93],[124,95,108,94,100,93],[115,86,106,82,100,81],[94,80,87,78,85,75]], "#58696b");
-  contour(83,70, [[104,68,140,71,160,63],[150,75,119,74,102,72],[95,71,87,74,83,70]], "#ffd096");
+  const grip = d => [84 + d * Math.cos(angle), 59 + d * Math.sin(angle)];
+  const lean = 3 * (1 - lift);
+
+  // Dry, offset impressions beneath the feet and the trestle.
+  mark(42,94,65,85,3,wash);
+  mark(67,94,85,87,2,wash);
+  mark(91,94,111,88,2,wash);
+  mark(141,94,157,89,2,wash);
+  mark(54,60,50,77,4,ink);
+  mark(50,75,43,94,2.9,ink);
+  mark(43,94,50,91,2.6,ink);
+  mark(59,59,66,78,3.6,charcoal);
+  mark(66,77,68,94,2.8,ink);
+  mark(68,94,77,91,2.5,ink);
 
   ctx.save();
-  ctx.translate(84, 59);
+  ctx.translate(55,61);
+  ctx.rotate((1 - lift) * .13);
+  // Uneven parallel marks leave slivers of paper between the torso planes.
+  mark(-5,2,10,-9,6,ink);
+  mark(-5,-3,13,-17,6.6,charcoal);
+  mark(-3,-9,16,-23,6.8,ink);
+  mark(0,-16,18,-28,6,charcoal);
+  mark(9,-23,13,-31,3.2,ink);
+  contour(7,-34, [[6,-38,10,-41,15,-40],[17,-39,17,-35,20,-34],[21,-33,17,-32,17,-31],[16,-27,11,-28,9,-30],[9,-32,7,-32,7,-34]], ink);
+  ctx.restore();
+  mark(68 + lean,38,76,49 - lift * 10,2.7,charcoal);
+  mark(76,49 - lift * 10,...grip(11),2.5,charcoal);
+  mark(64 + lean,39,69,60 - lift * 9,3.6,ink);
+  mark(69,60 - lift * 9,...grip(2),2.7,ink);
+
+  // The bench uses the same broad diagonal marks and spare, splayed legs.
+  mark(101,73,92,94,3.2,ink);
+  mark(143,73,146,94,3.1,ink);
+  mark(96,84,119,74,1.8,charcoal);
+  mark(90,75,156,71,4.4,ink);
+  mark(98,77,149,74,2.1,charcoal);
+  contour(87,70, [[99,70,134,71,157,65],[150,71,127,73,100,72],[96,71,91,72,87,71]], "#ac572c");
+
+  ctx.save();
+  ctx.translate(84,59);
   ctx.rotate(angle);
-  contour(0,0, [[10,-3,25,3,38,0]], "#d69c70", 2.2);
-  contour(31,-7, [[34,-9,44,-10,46,-6],[47,-2,45,5,46,8],[41,11,33,11,32,8],[33,3,29,-3,31,-7]], "#ede1ce");
+  mark(-1,0,39,0,2.9,charcoal);
+  contour(32,-6, [[34,-7,40,-8,44,-8],[45,-4,45,4,44,9],[41,10,36,10,32,10],[33,4,32,-2,32,-6]], ink);
   ctx.restore();
 
   if (phase >= hit) {
@@ -270,7 +305,7 @@ function drawStudioForge(ctx, w, h, time) {
       ctx.save();
       ctx.translate(121,67);
       ctx.rotate(-.75 + i * .78);
-      contour(0,-9, [[-1,-13,2,-15,2,-19]], "#eebd85", 1.4);
+      contour(0,-9, [[-1,-13,2,-15,2,-19]], "#aa602e", 1.2);
       ctx.restore();
     }
   }
