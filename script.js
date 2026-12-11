@@ -217,7 +217,6 @@ function drawStudioForge(ctx, w, h, time) {
   ctx.translate((w - 178 * scale) / 2, (h - 100 * scale) / 2);
   ctx.scale(scale, scale);
 
-  // Arc is built from overlapping curved planes. The open contour follows the hammer.
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   function contour(x, y, segments, color, width = 0) {
@@ -234,26 +233,32 @@ function drawStudioForge(ctx, w, h, time) {
       ctx.fill();
     }
   }
-  ctx.save();
-  ctx.translate(-2 * lift, -lift);
-  contour(26,87, [[49,85,39,58,59,41],[73,30,86,43,74,52],[56,62,77,92,26,87]], "#518885");
-  contour(39,83, [[66,76,43,51,65,36],[74,30,72,20,64,20],[47,18,39,39,48,52],[57,64,49,77,39,83]], "#c67854");
-  contour(60,23, [[77,15,79,31,72,37],[68,42,77,39,78,43],[69,50,63,47,57,54],[64,43,54,35,60,23]], "#ebc999");
-  contour(53,37, [[60,32,65,32,70,33],[64,39,58,40,53,37]], "#302925");
-  contour(27,88, [[48,92,64,84,62,72],[60,61,68,55,72,54]], "#e9d7bd", 1.7);
-  ctx.restore();
+  const ink = "#e9dfcf";
+  const line = 2.1;
+  const shoulderX = 70 - 6 * lift;
+  const shoulderY = 48 - 4 * lift;
+  const hipX = 57 - 2 * lift;
+  contour(hipX,66, [[48,73,51,88,39,92]], ink, line);
+  contour(hipX,66, [[71,71,63,89,78,92]], ink, line);
+  contour(hipX,66, [[59,59,shoulderX - 3,57,shoulderX,shoulderY],
+    [shoulderX + 1,46 - 4 * lift,shoulderX + 2,44 - 4 * lift,shoulderX + 2,shoulderY - 3]], ink, line);
+  ctx.beginPath();
+  ctx.arc(shoulderX + 3, shoulderY - 8.7, 5.8, 0, tau);
+  ctx.lineWidth = line;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
 
   const angle = -lift * 1.48;
-  const gripX = 84 + 9 * Math.cos(angle);
-  const gripY = 59 + 9 * Math.sin(angle);
-  contour(51,61, [[65,70,73,41 - 6 * lift,gripX,gripY]], "#e7d7c2", 3.1);
+  const grip = distance => [84 + distance * Math.cos(angle), 59 + distance * Math.sin(angle)];
+  contour(shoulderX, shoulderY, [[77,40 - lift * 5,79,61 - lift * 13,...grip(12)]], "#b8b5ab", line);
+  contour(shoulderX, shoulderY, [[68,61 - lift * 7,75,65 - lift * 5,...grip(3)]], ink, line);
   contour(85,75, [[101,72,138,76,151,73],[147,81,127,80,125,85],[122,90,130,90,133,93],[124,95,108,94,100,93],[115,86,106,82,100,81],[94,80,87,78,85,75]], "#58696b");
   contour(83,70, [[104,68,140,71,160,63],[150,75,119,74,102,72],[95,71,87,74,83,70]], "#ffd096");
 
   ctx.save();
   ctx.translate(84, 59);
   ctx.rotate(angle);
-  contour(0,0, [[10,-3,25,3,38,0]], "#d69c70", 3.2);
+  contour(0,0, [[10,-3,25,3,38,0]], "#d69c70", 2.2);
   contour(31,-7, [[34,-9,44,-10,46,-6],[47,-2,45,5,46,8],[41,11,33,11,32,8],[33,3,29,-3,31,-7]], "#ede1ce");
   ctx.restore();
 
