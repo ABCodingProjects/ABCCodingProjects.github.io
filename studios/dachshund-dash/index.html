@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dachshund Dash · Studio Forge</title>
+  <meta name="description" content="Tap to hop over fences and hold to duck under branches.">
+  <style>
+  :root { --base:#201826; --panel:#302235; --line:#68495c; --muted:#dcc3ca; --accent:#ffc58d; --veil:#281b31b8; }
+  
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f7f3eb; background: var(--base); }
+body { margin: 0; }
+main { width: min(52rem, calc(100% - 2rem)); margin: 0 auto; padding: 1.2rem 0 2rem; }
+header, .score, .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+header { font-size: .85rem; }
+header a { color: var(--accent); }
+header p, .score p, .controls p { margin: 0; color: var(--muted); }
+h1 { margin: 1rem 0; font-size: clamp(2.3rem, 8vw, 4.5rem); letter-spacing: -.075em; line-height: 1; }
+.score { padding: .65rem .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem .65rem 0 0; }
+.score strong { color: #fff; font-size: 1.25rem; font-variant-numeric: tabular-nums; margin-left: .38rem; }
+.stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 .65rem .65rem; background: var(--panel); }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 40 / 21; touch-action: manipulation; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: .5rem; text-align: center; background: var(--veil); }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 2.6rem); letter-spacing: -.05em; }
+.overlay p { font-size: clamp(.75rem, 2vw, .95rem); margin: .22rem 0 .65rem; max-width: 35ch; color: #f0e9de; }
+.controls { margin-top: .7rem; font-size: .85rem; }
+button { border: 1px solid var(--line); border-radius: .4rem; padding: .43rem .7rem; color: #fff; background: var(--panel); font: inherit; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--base); border-color: var(--accent); font-weight: 750; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+canvas:focus-visible { outline-offset: -4px; }
+
+  </style>
+</head>
+<body data-game="dachshund-dash">
+<main>
+  <header><p>Studio Forge</p><a href="../">Back to Studio Forge</a></header>
+  <h1>Dachshund Dash</h1>
+  <div class="score"><p>Obstacles cleared<strong id="score">0</strong></p><p>Best<strong id="best">0</strong></p></div>
+  <div class="stage">
+    <canvas width="800" height="420" tabindex="0" aria-label="A dachshund running along a sunset trail" aria-describedby="instructions"></canvas>
+    <div class="overlay">
+      <h2>Ready, little legs?</h2>
+      <p>Tap to hop over fences. Hold to duck under branches. The trail gets faster as you go.</p>
+      <button class="primary" id="start" type="button">Start run</button>
+    </div>
+  </div>
+  <div class="controls"><p id="instructions">Tap or press Space to hop · Hold to duck · Esc to pause.</p><button id="pause" disabled type="button">Pause</button></div>
+</main>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const overlay = document.querySelector(".overlay");
+const heading = document.querySelector(".overlay h2");
+const detail = document.querySelector(".overlay p");
+const startButton = document.querySelector("#start");
+const pauseButton = document.querySelector("#pause");
+const scoreOutput = document.querySelector("#score");
+const bestOutput = document.querySelector("#best");
+const bestKey = document.body.dataset.game + "-best";
+const width = 800;
+const height = 420;
+let mode = "ready";
+let score = 0;
+let best = 0;
+let frame = 0;
+let last = 0;
+try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
+bestOutput.textContent = best;
+
+function addScore(points) {
+  score += points;
+  scoreOutput.textContent = score;
+  if (score > best) {
+    best = score;
+    bestOutput.textContent = best;
+    try { localStorage.setItem(bestKey, String(best)); } catch {}
+  }
+}
+
+function start() {
+  if (mode !== "paused") {
+    score = 0;
+    scoreOutput.textContent = score;
+    reset();
+  }
+  mode = "playing";
+  overlay.hidden = true;
+  pauseButton.disabled = false;
+  canvas.focus({ preventScroll: true });
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+
+function show(title, message, action, nextMode) {
+  mode = nextMode;
+  pressedAt = null;
+  cancelAnimationFrame(frame);
+  heading.textContent = title;
+  detail.textContent = message;
+  startButton.textContent = action;
+  overlay.hidden = false;
+  pauseButton.disabled = true;
+  startButton.focus({ preventScroll: true });
+}
+
+function pause() {
+  if (mode === "playing") show("Paused", "Your run is right where you left it.", "Resume", "paused");
+}
+function end() {
+  show("Run complete", "Score " + score + " · Best " + best, "Play again", "ended");
+}
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.032);
+  last = now;
+  update(dt);
+  draw();
+  if (mode === "playing") frame = requestAnimationFrame(tick);
+}
+
+startButton.addEventListener("click", start);
+pauseButton.addEventListener("click", pause);
+canvas.addEventListener("pointerdown", event => {
+  event.preventDefault();
+  canvas.focus({ preventScroll: true });
+  if (mode === "playing") {
+    canvas.setPointerCapture(event.pointerId);
+    beginPress();
+  }
+});
+canvas.addEventListener("pointerup", finishPress);
+canvas.addEventListener("pointercancel", () => { pressedAt = null; });
+canvas.addEventListener("keydown", event => {
+  if (event.key === "Escape") pause();
+  if (mode === "playing" && [" ", "ArrowUp"].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) beginPress();
+  }
+});
+canvas.addEventListener("keyup", event => {
+  if ([" ", "ArrowUp"].includes(event.key)) finishPress();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+const ground = 322;
+const dogX = 156;
+let rise = 0;
+let velocity = 0;
+let elapsed = 0;
+let spawn = 0;
+let scrolled = 0;
+let pressedAt = null;
+let obstacles = [];
+const duckDelay = 145;
+
+function reset() {
+  rise = velocity = elapsed = scrolled = 0;
+  pressedAt = null;
+  spawn = 1.5;
+  obstacles = [{ x: 610, w: 32, h: 31, kind: "fence", earned: false }];
+}
+function beginPress() {
+  if (pressedAt === null) pressedAt = performance.now();
+}
+function finishPress() {
+  if (mode === "playing" && pressedAt !== null && performance.now() - pressedAt < duckDelay && rise <= 0) {
+    velocity = 570;
+  }
+  pressedAt = null;
+}
+function ducking() {
+  return rise <= 0 && pressedAt !== null && performance.now() - pressedAt >= duckDelay;
+}
+function update(dt) {
+  elapsed += dt;
+  const pace = Math.min(480, 252 + elapsed * 7.3);
+  scrolled += pace * dt;
+  rise = Math.max(0, rise + velocity * dt);
+  velocity = rise > 0 ? velocity - 1580 * dt : 0;
+  spawn -= dt;
+  if (spawn <= 0) {
+    const branch = obstacles.length === 1 && elapsed < 2 || Math.random() < .32;
+    obstacles.push({ x: 830, w: branch ? 73 : 32, h: branch ? 25 : 34, kind: branch ? "branch" : "fence", earned: false });
+    spawn = Math.max(.85, 1.55 - elapsed * .012) + Math.random() * .48;
+  }
+  for (const obstacle of obstacles) {
+    obstacle.x -= pace * dt;
+    const overlaps = obstacle.x < dogX + 22 && obstacle.x + obstacle.w > dogX - 25;
+    const hitsBranch = obstacle.kind === "branch" && !ducking();
+    const hitsFence = obstacle.kind === "fence" && rise + 8 < obstacle.h;
+    if (overlaps && (hitsBranch || hitsFence)) {
+      end();
+      break;
+    }
+    if (!obstacle.earned && obstacle.x + obstacle.w < dogX - 25) {
+      obstacle.earned = true;
+      addScore(1);
+    }
+  }
+  obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.w > -20);
+}
+function draw() {
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, "#312444");
+  sky.addColorStop(1, "#d18663");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#ffd899";
+  ctx.beginPath();
+  ctx.arc(650, 110, 47, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [layer, tint, baseline] of [[1, "#783f53", 266], [2, "#58334b", 298]]) {
+    ctx.fillStyle = tint;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = -10; x <= width + 20; x += 10) {
+      const wave = x + scrolled * .12 * layer;
+      ctx.lineTo(x, baseline + Math.sin(wave * .013) * 24 + Math.cos(wave * .026) * 11);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = "#362233";
+  ctx.fillRect(0, ground, width, height - ground);
+  ctx.fillStyle = "#dc9b70";
+  ctx.fillRect(0, ground, width, 3);
+  ctx.fillStyle = "#8e5c5a";
+  for (let x = -scrolled % 68; x < width; x += 68) {
+    ctx.fillRect(x, ground + 28, 25, 2);
+    ctx.fillRect(x + 32, ground + 60, 10, 2);
+  }
+  for (const obstacle of obstacles) {
+    if (obstacle.kind === "branch") {
+      ctx.fillStyle = "#4a3437";
+      ctx.beginPath();
+      ctx.roundRect(obstacle.x, ground - 52, obstacle.w + 3, 28, 9);
+      ctx.fill();
+      ctx.fillStyle = "#917448";
+      ctx.beginPath();
+      ctx.ellipse(obstacle.x + 13, ground - 56, 19, 10, -.38, 0, Math.PI * 2);
+      ctx.ellipse(obstacle.x + obstacle.w - 12, ground - 62, 25, 12, -.35, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.fillStyle = "#672f43";
+    ctx.beginPath();
+    ctx.roundRect(obstacle.x, ground - obstacle.h, obstacle.w, obstacle.h, [6, 6, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = "#dd9d78";
+    ctx.fillRect(obstacle.x + 3, ground - obstacle.h + 6, obstacle.w - 6, 3);
+  }
+  drawDog(dogX, ground - rise);
+}
+function drawDog(x, y) {
+  const stride = rise > 0 ? 0 : Math.sin(elapsed * 27) * 8;
+  ctx.save();
+  ctx.translate(x, y);
+  if (ducking()) ctx.scale(1.11, .58);
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#a04c34";
+  ctx.beginPath();
+  ctx.moveTo(-24, -19);
+  ctx.quadraticCurveTo(-35, -24, -38, -34);
+  ctx.moveTo(-17, -12);
+  ctx.lineTo(-17 + stride, -2);
+  ctx.moveTo(11, -12);
+  ctx.lineTo(11 - stride, -2);
+  ctx.stroke();
+  ctx.fillStyle = "#c66c48";
+  ctx.beginPath();
+  ctx.ellipse(-7, -18, 25, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(17, -25, 11, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(27, -22, 9, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#8c4537";
+  ctx.beginPath();
+  ctx.ellipse(12, -22, 5, 9, .25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#281825";
+  ctx.fillRect(21, -29, 3, 3);
+  ctx.fillRect(33, -24, 3, 3);
+  ctx.fillStyle = "#ffe09b";
+  ctx.fillRect(8, -21, 3, 9);
+  ctx.restore();
+}
+
+reset();
+draw();
+</script>
+</body>
+</html>

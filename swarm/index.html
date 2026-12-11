@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore a release review workflow powered by test results and file evidence.">
+  <meta name="theme-color" content="#0a0d12">
+  <title>Swarm · Smokey Hollow Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../script.js" defer></script>
+</head>
+<body class="swarm">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><span aria-hidden="true"></span>Smokey Hollow Labs</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" hidden>Menu</button>
+      <nav id="primary-nav" aria-label="Primary">
+          <a href="../swarm/" aria-current="page">Swarm</a>
+          <a href="../studios/">Studio Forge</a>
+          <a href="../sentinel/">Sentinel</a>
+          <a href="../signal/">Signal</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="wrap hero division-hero">
+      <div>
+        <p class="eyebrow">Autonomous AI</p>
+        <h1>Swarm</h1>
+        <p class="headline">Teams of AI agents, working together.</p>
+        <p class="intro">Swarm turns a Sentinel release check into a review brief with file evidence and a proposed next step.</p>
+        <a class="button" href="#release-demo">Read the release brief ↓</a>
+      </div>
+      <figure>
+        <div class="art art-swarm" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
+        
+      </figure>
+    </section>
+<section class="wrap labs-panel" id="release-demo"><p class="eyebrow">Staging demonstration</p><h2>Release review brief</h2><p>This local prototype turns Sentinel evidence into a reproducible brief for a human reviewer. This example uses a controlled staging change and runs without model calls.</p><pre>Swarm release brief
+Release staging-demo-v1 · 2026-12-10T05:44:10.521Z
+Result: Staging differs from the approved release manifest.
+Files: 1 approved, 1 observed.
+
+Changes: 1 modified, 0 missing, 0 unexpected.
+- modified "index.html" · expected SHA-256 adfe26d09fd15880d4e68fea6a2a383325eb9a40190b5f606e1bf9dd6ba7214d · observed SHA-256 573353ba6c99e45d05034f4c061900d0b8ca88096acbbad1695e262a477d6705
+
+Next step: Review the listed differences against the intended deployment. Preserve this evidence before approving a new baseline or authorizing a rollback.
+Determining the cause of the file drift requires a separate investigation.
+</pre></section>
+    <section class="wrap details" aria-label="Swarm focus areas">
+      <article><h2>Specialized roles</h2><p>A research agent could gather evidence, an analysis agent could examine it, and a writing agent could prepare a single brief.</p></article>
+      <article><h2>Shared project context</h2><p>The proposed platform would let you assign work, follow handoffs, and review what each agent contributed.</p></article>
+      <article><h2>Inference costs</h2><p>Model selection, usage tracking, and per-task budgets are part of the design.</p></article>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© 2026 Smokey Hollow Labs</p>
+      <nav aria-label="Footer">
+        <a href="../swarm/" aria-current="page">Swarm</a>
+          <a href="../studios/">Studio Forge</a>
+          <a href="../sentinel/">Sentinel</a>
+          <a href="../signal/">Signal</a>
+        <a href="https://github.com/ABCodingProjects">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

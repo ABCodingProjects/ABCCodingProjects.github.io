@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lantern Line · Studio Forge</title>
+  <meta name="description" content="Hold to burn fuel and climb. Let go to coast, read the wind, and collect gold fuel sparks.">
+  <style>
+  :root { --base:#121d28; --panel:#213143; --line:#566775; --muted:#cbd6d8; --accent:#ffd496; --veil:#101d2cbd; }
+  
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f7f3eb; background: var(--base); }
+body { margin: 0; }
+main { width: min(52rem, calc(100% - 2rem)); margin: 0 auto; padding: 1.2rem 0 2rem; }
+header, .score, .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+header { font-size: .85rem; }
+header a { color: var(--accent); }
+header p, .score p, .controls p { margin: 0; color: var(--muted); }
+h1 { margin: 1rem 0; font-size: clamp(2.3rem, 8vw, 4.5rem); letter-spacing: -.075em; line-height: 1; }
+.score { padding: .65rem .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem .65rem 0 0; }
+.score strong { color: #fff; font-size: 1.25rem; font-variant-numeric: tabular-nums; margin-left: .38rem; }
+.stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 .65rem .65rem; background: var(--panel); }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 40 / 21; touch-action: none; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: .5rem; text-align: center; background: var(--veil); }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 2.6rem); letter-spacing: -.05em; }
+.overlay p { font-size: clamp(.75rem, 2vw, .95rem); margin: .22rem 0 .65rem; max-width: 35ch; color: #f0e9de; }
+.controls { margin-top: .7rem; font-size: .85rem; }
+button { border: 1px solid var(--line); border-radius: .4rem; padding: .43rem .7rem; color: #fff; background: var(--panel); font: inherit; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--base); border-color: var(--accent); font-weight: 750; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+canvas:focus-visible { outline-offset: -4px; }
+
+  </style>
+</head>
+<body data-game="lantern-line">
+<main>
+  <header><p>Studio Forge</p><a href="../">Back to Studio Forge</a></header>
+  <h1>Lantern Line</h1>
+  <div class="score"><p>Height<strong id="score">0</strong></p><p>Best<strong id="best">0</strong></p></div>
+  <div class="stage">
+    <canvas width="800" height="420" tabindex="0" aria-label="A lantern climbing through wind and fuel sparks" aria-describedby="instructions"></canvas>
+    <div class="overlay">
+      <h2>Light the night</h2>
+      <p>Hold to burn fuel and climb. Let go to coast, read the wind, and collect gold fuel sparks.</p>
+      <button class="primary" id="start" type="button">Start run</button>
+    </div>
+  </div>
+  <div class="controls"><p id="instructions">Hold Space or mouse to lift · Arrows to steer · On touch, hold and drag · Esc to pause.</p><button id="pause" disabled type="button">Pause</button></div>
+</main>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const overlay = document.querySelector(".overlay");
+const heading = document.querySelector(".overlay h2");
+const detail = document.querySelector(".overlay p");
+const startButton = document.querySelector("#start");
+const pauseButton = document.querySelector("#pause");
+const scoreOutput = document.querySelector("#score");
+const bestOutput = document.querySelector("#best");
+const bestKey = document.body.dataset.game + "-best";
+const width = 800;
+const height = 420;
+let mode = "ready";
+let score = 0;
+let best = 0;
+let frame = 0;
+let last = 0;
+try { best = Number(localStorage.getItem(bestKey)) || 0; } catch {}
+bestOutput.textContent = best;
+
+function addScore(points) {
+  score += points;
+  scoreOutput.textContent = score;
+  if (score > best) {
+    best = score;
+    bestOutput.textContent = best;
+    try { localStorage.setItem(bestKey, String(best)); } catch {}
+  }
+}
+
+function start() {
+  if (mode !== "paused") {
+    score = 0;
+    scoreOutput.textContent = score;
+    reset();
+  }
+  mode = "playing";
+  overlay.hidden = true;
+  pauseButton.disabled = false;
+  canvas.focus({ preventScroll: true });
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+
+function show(title, message, action, nextMode) {
+  mode = nextMode;
+  clearControls();
+  cancelAnimationFrame(frame);
+  heading.textContent = title;
+  detail.textContent = message;
+  startButton.textContent = action;
+  overlay.hidden = false;
+  pauseButton.disabled = true;
+  startButton.focus({ preventScroll: true });
+}
+
+function pause() {
+  if (mode === "playing") show("Paused", "Your run is right where you left it.", "Resume", "paused");
+}
+function end() {
+  show("Run complete", "Score " + score + " · Best " + best, "Play again", "ended");
+}
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.032);
+  last = now;
+  update(dt);
+  draw();
+  if (mode === "playing") frame = requestAnimationFrame(tick);
+}
+
+startButton.addEventListener("click", start);
+pauseButton.addEventListener("click", pause);
+canvas.addEventListener("pointerdown", event => {
+  event.preventDefault();
+  canvas.focus({ preventScroll: true });
+  if (mode !== "playing") return;
+  canvas.setPointerCapture(event.pointerId);
+  thrust = true;
+  if (event.pointerType !== "mouse") touchTarget = pointFromPointer(event);
+});
+canvas.addEventListener("pointermove", event => {
+  if (thrust && event.pointerType !== "mouse") touchTarget = pointFromPointer(event);
+});
+for (const event of ["pointerup", "pointercancel"]) {
+  canvas.addEventListener(event, () => { thrust = false; touchTarget = null; });
+}
+canvas.addEventListener("keydown", event => {
+  if (event.key === "Escape") pause();
+  if (mode === "playing" && [" ", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    held.add(event.key);
+  }
+});
+canvas.addEventListener("keyup", event => { held.delete(event.key); });
+canvas.addEventListener("blur", clearControls);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+const tau = Math.PI * 2;
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+let x = 0;
+let altitude = 0;
+let speed = 0;
+let drift = 0;
+let fuel = 0;
+let elapsed = 0;
+let wind = 0;
+let camera = 0;
+let thrust = false;
+let touchTarget = null;
+let startedClimb = false;
+let pickups = [];
+let nextPickup = 0;
+const held = new Set();
+
+function reset() {
+  x = width / 2;
+  altitude = 26;
+  speed = drift = elapsed = wind = camera = 0;
+  fuel = 100;
+  startedClimb = false;
+  pickups = [{ x: 400, altitude: 162, collected: false }];
+  nextPickup = 314;
+  clearControls();
+}
+function clearControls() {
+  held.clear();
+  thrust = false;
+  touchTarget = null;
+}
+function pointFromPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return (event.clientX - bounds.left) * width / bounds.width;
+}
+function update(dt) {
+  elapsed += dt;
+  const burning = (thrust || held.has(" ")) && fuel > 0;
+  if (burning) {
+    startedClimb = true;
+    fuel = Math.max(0, fuel - 13.6 * dt);
+  }
+  if (!startedClimb) return;
+  wind = 51 * Math.sin(elapsed * .71 + altitude * .006) + Math.sin(elapsed * 1.63) * 19;
+  const horizontal = Number(held.has("ArrowRight")) - Number(held.has("ArrowLeft"));
+  const steer = touchTarget === null ? horizontal * 145 : clamp((touchTarget - x) * 2.2, -172, 172);
+  drift += (wind + steer - drift) * (1 - Math.exp(-2.5 * dt));
+  x = clamp(x + drift * dt, 63, width - 63);
+  speed = clamp(speed + ((burning ? 232 : -121) - speed * 1.75) * dt, -85, 131);
+  altitude += speed * dt;
+  if (altitude < 2 || (fuel <= 0 && speed < -19)) {
+    end();
+    return;
+  }
+  if (altitude > 145) camera = Math.max(camera, altitude - 145);
+  const points = Math.max(0, Math.floor((altitude - 26) / 10));
+  if (points > score) addScore(points - score);
+
+  while (nextPickup < camera + 555) {
+    const reach = 90 + Math.min(100, score * 2);
+    pickups.push({
+      x: width / 2 + (Math.random() * 2 - 1) * reach,
+      altitude: nextPickup,
+      collected: false
+    });
+    nextPickup += 164 + Math.random() * 25;
+  }
+  for (const pickup of pickups) {
+    if (!pickup.collected && Math.hypot(x - pickup.x, altitude - pickup.altitude) < 34) {
+      pickup.collected = true;
+      fuel = Math.min(100, fuel + 28);
+    }
+  }
+  pickups = pickups.filter(pickup => pickup.altitude > camera - 38);
+}
+function screenY(level) {
+  return height - 41 - (level - camera);
+}
+function draw() {
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, "#0c1928");
+  sky.addColorStop(.62, "#20374a");
+  sky.addColorStop(1, "#795251");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = "#f6dfaa";
+  for (let i = 0; i < 57; i++) {
+    const sx = 31 + i * 139 % (width - 62);
+    const sy = (i * 83.7 + camera * .13) % height;
+    ctx.globalAlpha = .24 + (i % 6) * .10;
+    ctx.fillRect(sx, sy, i % 7 === 0 ? 2.5 : 1.45, i % 7 === 0 ? 2.5 : 1.45);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = "#addbda38";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 11; i++) {
+    const wx = ((i * 271 + elapsed * (wind + 85)) % (width + 150)) - 60;
+    const wy = (i * 73 + camera * .5) % height;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + 22, wy - 5, wx + 42 + Math.abs(wind) * .3, wy);
+    ctx.stroke();
+  }
+
+  if (camera < 100) {
+    ctx.fillStyle = "#15222a";
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let px = 0; px <= width; px += 8) {
+      ctx.lineTo(px, screenY(5) + 3 * Math.sin(px / 19) - 8 * Math.cos(px / 61));
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  for (const pickup of pickups) {
+    const py = screenY(pickup.altitude);
+    if (pickup.collected || py < -24 || py > height + 24) continue;
+    ctx.save();
+    ctx.translate(pickup.x, py);
+    ctx.fillStyle = "#ffd58952";
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, tau);
+    ctx.fill();
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#ffe6a3";
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.restore();
+  }
+
+  drawLantern(x, screenY(altitude));
+  ctx.font = "600 15px system-ui";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f8e4bf";
+  ctx.fillText("Fuel", 21, 22);
+  ctx.fillStyle = "#1b2731";
+  ctx.fillRect(59, 16, 108, 12);
+  ctx.fillStyle = fuel > 24 ? "#ffca7d" : "#ff877d";
+  ctx.fillRect(59, 16, 108 * fuel / 100, 12);
+  ctx.fillStyle = "#bbd4d6";
+  const gust = Math.abs(wind) < 8 ? "Wind calm" : wind > 0 ? "Wind →" : "← Wind";
+  ctx.fillText(gust, width - 100, 22);
+}
+function drawLantern(px, py) {
+  const burning = (thrust || held.has(" ")) && fuel > 0;
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(drift * .0027);
+  const radius = burning ? 55 : 34;
+  const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, radius);
+  glow.addColorStop(0, "#ffe29cdc");
+  glow.addColorStop(1, "#ffc68700");
+  ctx.fillStyle = glow;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.fillStyle = burning ? "#ffe3a0" : "#dc925d";
+  ctx.beginPath();
+  ctx.roundRect(-15, -19, 30, 36, [12, 12, 6, 6]);
+  ctx.fill();
+  ctx.strokeStyle = "#8f583b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-7, -17);
+  ctx.quadraticCurveTo(-10, 0, -7, 15);
+  ctx.moveTo(7, -17);
+  ctx.quadraticCurveTo(10, 0, 7, 15);
+  ctx.stroke();
+  ctx.fillStyle = "#7c533d";
+  ctx.fillRect(-11, 13, 22, 5);
+  if (burning) {
+    ctx.fillStyle = "#ffc773";
+    ctx.beginPath();
+    ctx.ellipse(0, 23, 4, 5 + Math.sin(elapsed * 30) * 2, 0, 0, tau);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+reset();
+draw();
+</script>
+</body>
+</html>
