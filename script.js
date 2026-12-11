@@ -201,46 +201,87 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-const studioInks = ["#ffda98", "#f0a950", "#cb7640", "#efb769"];
-
-function drawStudioMark(ctx, w, h, time) {
-  const unit = Math.min(w, h);
-  const radius = unit * .32;
-  const wave = (1 - Math.cos(time * tau / 8)) / 2;
-  const spread = wave * wave * (3 - 2 * wave);
+// One billet becomes an etched circuit tile over three blows.
+function drawStudioForge(ctx, w, h, time) {
+  const beat = time / 1.85 + .25;
+  const strike = Math.floor(beat) % 3;
+  const phase = beat % 1;
+  const hit = .62;
+  const smooth = x => x * x * (3 - 2 * x);
+  const lift = phase < .38 ? .68 + .32 * smooth(phase / .38)
+    : phase < hit ? 1 - smooth((phase - .38) / (hit - .38))
+    : .68 * smooth((phase - hit) / (1 - hit));
+  const after = Math.max(0, (phase - hit) / (1 - hit));
+  const heat = phase < hit ? 0 : Math.exp(-6 * after);
+  const scale = Math.min(w / 178, h / 100);
   ctx.save();
-  ctx.translate(w / 2, h / 2);
+  ctx.translate((w - 178 * scale) / 2, (h - 100 * scale) / 2);
+  ctx.scale(scale, scale);
 
-  // Four fixed registration marks frame the changing silhouette.
-  const margin = unit * .44;
-  const tick = unit * .045;
-  ctx.strokeStyle = "#89694b";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
+  function plate(color, points) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(-margin + tick, -margin);
-    ctx.lineTo(-margin, -margin);
-    ctx.lineTo(-margin, -margin + tick);
-    ctx.stroke();
-    ctx.rotate(Math.PI / 2);
-  }
-
-  ctx.rotate(spread * Math.PI / 8);
-  for (const ink of studioInks) {
-    ctx.save();
-    const offset = unit * (.009 + spread * .085);
-    ctx.translate(offset, -offset);
-    ctx.rotate(-spread * Math.PI / 5);
-    ctx.scale(radius, radius);
-    ctx.fillStyle = ink;
-    ctx.beginPath();
-    ctx.moveTo(0, -1);
-    ctx.bezierCurveTo(.09, -.37, .37, -.09, 1, 0);
-    ctx.lineTo(0, 0);
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-    ctx.rotate(Math.PI / 2);
+  }
+
+  // The smith's visor, apron and gauntlets share the steel of the anvil.
+  plate("#323e49", [24,92, 29,66, 42,54, 55,55, 66,68, 61,92]);
+  plate("#596774", [29,66, 42,54, 48,56, 43,64, 34,71]);
+  plate("#ad6842", [43,62, 55,62, 60,91, 39,91]);
+  plate("#657280", [35,45, 37,33, 45,27, 56,29, 61,37, 57,51, 49,56, 40,52]);
+  plate("#283541", [39,36, 47,30, 55,32, 59,37, 53,49, 44,50]);
+  plate("#ffbc73", [46,38, 60,36, 57,41, 46,43]);
+  plate("#445361", [51,57, 58,55, 70,60, 80,55, 85,62, 70,70, 56,66]);
+
+  // A continuous horn and narrow waist keep the anvil legible at thumbnail size.
+  plate("#4c5964", [89,77, 158,77, 150,85, 134,87, 131,92, 139,96, 104,96, 113,91, 111,86, 99,84]);
+  plate("#98a6ac", [89,77, 158,77, 154,80, 94,80]);
+  ctx.fillStyle = "#a66f43";
+  ctx.fillRect(32, 96, 116, .8);
+
+  // Lift the completed tile into a few luminous pixels before the next cycle.
+  const release = strike === 2 ? smooth(Math.max(0, (after - .28) / .72)) : 0;
+  ctx.save();
+  ctx.translate(0, -12 * release);
+  ctx.globalAlpha = 1 - release;
+  plate("#93583e", [108,71, 133,71, 139,75, 138,77, 107,77, 103,74]);
+  plate("#ffad64", [109,69, 132,69, 138,73, 104,73]);
+  ctx.strokeStyle = "#fff2c1";
+  ctx.lineWidth = 1.25;
+  const traces = strike + (phase >= hit ? 1 : 0);
+  for (let i = 0; i < traces; i++) {
+    const x = 110 + i * 7;
+    ctx.beginPath();
+    ctx.moveTo(x, 72); ctx.lineTo(x + 2, 70); ctx.lineTo(x + 5, 70);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(80, 58);
+  ctx.rotate(-lift * 1.07);
+  plate("#8997a1", [0,-3, 17,-2, 42,2, 41,6, 15,3, 0,4]);
+  plate("#c38250", [-3,-4, 10,-3, 11,4, 1,6, -4,3]);
+  plate("#8498a7", [32,-7, 45,-7, 49,-3, 48,11, 34,11, 31,6]);
+  plate("#dce9ed", [32,-7, 45,-7, 49,-3, 34,-3]);
+  ctx.fillStyle = "#ffd29b";
+  ctx.fillRect(34, 8.8, 14, 2.2);
+  ctx.restore();
+
+  if (phase >= hit) {
+    ctx.globalAlpha = heat;
+    ctx.fillStyle = "#ffe3a9";
+    ctx.fillRect(122 - 32 * after, 77, 2 + 63 * after, 2);
+    ctx.globalAlpha = 1 - after;
+    for (let i = 0; i < 9; i++) {
+      const angle = -2.85 + i * .32;
+      const range = after * (21 + (i * 11 % 24));
+      ctx.fillStyle = i % 3 ? "#ffac60" : "#fff0c4";
+      ctx.fillRect(121 + Math.cos(angle) * range, 69 + Math.sin(angle) * range + 12 * after * after, 2.1, 1.8);
+    }
   }
   ctx.restore();
 }
@@ -338,7 +379,7 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", drawStudioMark, "Studios animation"],
+  [".art-studios", drawStudioForge, "Studios animation"],
   [".art-signal", signalChart, "chart"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
