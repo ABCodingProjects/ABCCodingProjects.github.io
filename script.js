@@ -201,9 +201,9 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// Arc seats the crown of a voxel sculpture with each strike.
+// Arc winds up overhead before striking the blade.
 function drawStudioForge(ctx, w, h, time) {
-  const beat = time / 1.85 + .25;
+  const beat = time / 2.35 + .25;
   const phase = beat % 1;
   const hit = .62;
   const smooth = x => x * x * (3 - 2 * x);
@@ -250,15 +250,19 @@ function drawStudioForge(ctx, w, h, time) {
   const ink = "#ffab62";
   const charcoal = "#db783e";
   const wash = "#374049";
-  const angle = -lift * 1.48;
-  const grip = d => [84 + d * Math.cos(angle), 46 + d * Math.sin(angle)];
-  const lean = 3 * (1 - lift);
+  const angle = -.02 - 2.55 * lift;
+  const wristX = 88 - 14 * lift + 4 * Math.sin(Math.PI * lift);
+  const wristY = 63 - 33 * lift;
+  const grip = d => [wristX + d * Math.cos(angle), wristY + d * Math.sin(angle)];
 
-  // Dry, offset impressions beneath the feet and the trestle.
-  mark(42,94,65,85,3,wash);
-  mark(67,94,85,87,2,wash);
+  mark(52,94,68,88,2,wash);
+  mark(72,94,87,89,2,wash);
   mark(91,94,111,88,2,wash);
   mark(141,94,157,89,2,wash);
+
+  ctx.save();
+  ctx.translate(19, 20.7);
+  ctx.scale(.78,.78);
   mark(54,60,50,77,4,ink);
   mark(50,75,43,94,2.9,ink);
   mark(43,94,50,91,2.6,ink);
@@ -268,7 +272,7 @@ function drawStudioForge(ctx, w, h, time) {
 
   ctx.save();
   ctx.translate(55,61);
-  ctx.rotate((1 - lift) * .13);
+  ctx.rotate(.42 - .51 * lift);
   // Uneven parallel marks leave negative space between the torso planes.
   mark(-5,2,10,-9,6,ink);
   mark(-5,-3,13,-17,6.6,charcoal);
@@ -277,10 +281,23 @@ function drawStudioForge(ctx, w, h, time) {
   mark(9,-23,13,-31,3.2,ink);
   contour(7,-34, [[6,-38,10,-41,15,-40],[17,-39,17,-35,20,-34],[21,-33,17,-32,17,-31],[16,-27,11,-28,9,-30],[9,-32,7,-32,7,-34]], ink);
   ctx.restore();
-  mark(68 + lean,38,76,49 - lift * 10,2.7,charcoal);
-  mark(76,49 - lift * 10,...grip(11),2.5,charcoal);
-  mark(64 + lean,39,69,60 - lift * 9,3.6,ink);
-  mark(69,60 - lift * 9,...grip(2),2.7,ink);
+  ctx.restore();
+
+  // Bend both elbows through the backswing while each hand stays on the handle.
+  const tilt = .42 - .51 * lift;
+  const shoulderX = 19 + .78 * (55 + 11 * Math.cos(tilt) + 22 * Math.sin(tilt));
+  const shoulderY = 20.7 + .78 * (61 + 11 * Math.sin(tilt) - 22 * Math.cos(tilt));
+  function arm(hand, bend, color) {
+    const dx = hand[0] - shoulderX, dy = hand[1] - shoulderY;
+    const reach = Math.hypot(dx,dy);
+    const elbowOffset = Math.sqrt(Math.max(0, 15 * 15 - reach * reach / 4));
+    const elbowX = shoulderX + dx / 2 - bend * dy / reach * elbowOffset;
+    const elbowY = shoulderY + dy / 2 + bend * dx / reach * elbowOffset;
+    mark(shoulderX, shoulderY, elbowX, elbowY, 2.7, color);
+    mark(elbowX, elbowY, ...hand, 2.3, color);
+  }
+  arm(grip(8), -1, charcoal);
+  arm(grip(0), 1, ink);
 
   // The bench uses the same broad diagonal marks and spare, splayed legs.
   mark(101,73,92,94,3.2,"#8897a2");
@@ -288,40 +305,26 @@ function drawStudioForge(ctx, w, h, time) {
   mark(96,84,119,74,1.8,"#546574");
   mark(90,75,156,71,4.4,"#8897a2");
   mark(98,77,149,74,2.1,"#546574");
-  // Seat the top block under the hammer, then relay the glow across the bench.
-  function block(x, y, light) {
-    const radius = 5.7;
-    function face(points, color) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(x + points[0], y + points[1]);
-      for (let j = 2; j < points.length; j += 2) ctx.lineTo(x + points[j], y + points[j + 1]);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const r = radius;
-    face([-r,0, 0,2.7, 0,8.7, -r,6], "#aa6136");
-    face([0,2.7, r,0, r,6, 0,8.7], "#6f4733");
-    face([-r,0, 0,-2.7, r,0, 0,2.7], "#e6a468");
-    ctx.save();
-    ctx.globalAlpha = light;
-    face([-r,0, 0,-2.7, r,0, 0,2.7], "#fff4ce");
-    ctx.restore();
+  // A luminous bevel and segmented spine distinguish the blade from the bench.
+  contour(91,70, [[104,68,135,69,156,64],[151,69,144,71,138,71],[126,72,110,72,100,72],[96,71,92,73,91,70]], "#f0ab68");
+  mark(103,71,153,66,.85,"#fff0c4");
+  for (let i = 0; i < 6; i++) {
+    const x = 111 + i * 5;
+    ctx.fillStyle = "#614537";
+    ctx.fillRect(x,69 - i * .22,2.4,.85);
   }
-  for (let i = 0; i < 4; i++) {
-    const pulse = Math.max(0, 1 - Math.abs(after * 5 - Math.abs(i - 1)) * 2);
-    block(109 + i * 11.8, 64.5, phase >= hit ? pulse : 0);
-  }
-  const hover = phase < hit ? 2 * Math.sin(Math.PI * phase / hit) : 0;
-  block(120.8, 58.4 - hover, heat);
   ctx.save();
-  ctx.translate(84,46);
+  ctx.translate(wristX,wristY);
   ctx.rotate(angle);
+  ctx.scale(.7,.7);
+
   mark(-1,0,39,0,2.9,charcoal);
   contour(32,-6, [[34,-7,40,-8,44,-8],[45,-4,45,4,44,9],[41,10,36,10,32,10],[33,4,32,-2,32,-6]], ink);
   ctx.restore();
 
   if (phase >= hit) {
+    ctx.globalAlpha = heat;
+    mark(115,70,153,66,1.8,"#fff6ce");
     // Pixel fragments travel down separate paths with short, fading afterimages.
     for (let i = 0; i < 8; i++) {
       const t = Math.max(0, after - (i % 3) * .035);
@@ -330,8 +333,8 @@ function drawStudioForge(ctx, w, h, time) {
       const size = i % 3 === 0 ? 2.1 : 1.3;
       for (let echo = 2; echo >= 0; echo--) {
         const u = Math.max(0, t - echo * .055);
-        const x = 121 + Math.cos(direction) * speed * u;
-        const y = 56 + Math.sin(direction) * speed * u + 9 * u * u;
+        const x = 115 + Math.cos(direction) * speed * u;
+        const y = 69 + Math.sin(direction) * speed * u + 9 * u * u;
         ctx.globalAlpha = (1 - after) * (1 - echo * .34);
         ctx.fillStyle = i % 3 === 0 ? "#fff2cd" : "#ffa457";
         ctx.fillRect(x - size / 2, y - size / 2, size, size);
