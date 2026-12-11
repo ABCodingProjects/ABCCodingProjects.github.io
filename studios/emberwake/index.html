@@ -93,7 +93,7 @@ function createSeascape(){
  const meshVertex=`attribute vec3 clipPoint,position3,normal3;attribute vec4 pigment;attribute float surface,altitude;
  varying vec3 pos,norm;varying vec4 ink;varying float mat,worldY;
  void main(){gl_Position=vec4(clipPoint.xy*clipPoint.z,clipPoint.z-1.4,clipPoint.z);pos=position3;norm=normal3;ink=pigment;mat=surface;worldY=altitude;}`;
- const meshFragment=`precision highp float;varying vec3 pos,norm;varying vec4 ink;varying float mat,worldY;uniform vec3 origin;uniform float time,wet;
+ const meshFragment=`precision highp float;varying vec3 pos,norm;varying vec4 ink;varying float mat,worldY;uniform vec3 origin;uniform float time,wet;uniform sampler2D coastBehind;uniform vec2 viewport,cameraRight;
  float hash(vec2 p){return fract(sin(dot(p,vec2(19.13,77.79)))*43758.5453);}
  float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
  void main(){vec3 col=ink.rgb;float dist=length(pos-origin);float fade=1.-smoothstep(300.,950.,dist);
@@ -138,6 +138,11 @@ function createSeascape(){
  float crest=smoothstep(13.,28.,pos.y);
  col=mix(vec3(.035,.24,.28),vec3(.15,.56,.55),crest*.78+noise1*.2);
  col=mix(col,vec3(.59,.74,.72),grazing*.44);
+ float thin=1.-ink.a;
+ vec2 bend=vec2(dot(N.xz,cameraRight),N.y)*(.004+.009*thin);
+ vec3 behind=texture2D(coastBehind,clamp(gl_FragCoord.xy/viewport+bend,vec2(.002),vec2(.998))).rgb;
+ vec3 transmitted=behind*vec3(.60,.96,.94)+vec3(.012,.065,.057);
+ col=mix(col,transmitted,thin*(1.-.76*grazing));
  float lacing=1.-smoothstep(.025,.10,abs(noise2-.52));
  float aeration=smoothstep(.51,.79,noise1*.7+noise2*.3);
  float white=max(crest*.6,ink.r)*aeration*.83;
@@ -146,7 +151,7 @@ function createSeascape(){
 
  }
  float fog=(mat>3.5||abs(mat-2.)<.1?0.:1.)*smoothstep(80.,1150.-wet*420.,dist)*.65;
- float alpha=ink.a;
+ float alpha=mat>2.5&&mat<3.5?1.:ink.a;
  if(mat>4.5){
    float radius=length(pos.xy),puff=n(pos.xy*4.+time*.48)*.20;
    alpha*=1.-smoothstep(.28,.96,radius+puff);if(alpha<.04)discard;
@@ -158,9 +163,33 @@ function createSeascape(){
  const mesh=gl.createProgram();gl.attachShader(mesh,mv);gl.attachShader(mesh,mf);gl.linkProgram(mesh);
  if(!gl.getProgramParameter(mesh,gl.LINK_STATUS))return null;
  const meshBuffer=gl.createBuffer(),attrs=["clipPoint","position3","normal3","pigment","surface","altitude"].map(name=>gl.getAttribLocation(mesh,name));
- const uniforms=["origin","time","wet"].map(name=>gl.getUniformLocation(mesh,name));
+ const uniforms=["origin","time","wet","coastBehind","viewport","cameraRight"].map(name=>gl.getUniformLocation(mesh,name));
+ const coastTexture=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,coastTexture);
+ for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);
+ for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ let captureWidth=1,captureHeight=1;
  let packed=new Float32Array(15*12000);
- function drawWorldFaces(list){
+ function drawWorldFaces(sorted){
+   const solid=[],translucent=[];let hasWave=false;
+   for(const f of sorted){
+     if(f.material===3)hasWave=true;
+     (f.material===3||f.material===5||parseColor(f.color)[3]<1?translucent:solid).push(f);
+   }
+   drawBatch(solid);
+   if(hasWave){
+     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+     gl.bindTexture(gl.TEXTURE_2D,coastTexture);
+     if(w!==captureWidth||h!==captureHeight){
+       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+       captureWidth=w;captureHeight=h;
+     }
+     gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
+   }
+   gl.depthMask(false);drawBatch(translucent);gl.depthMask(true);
+ }
+ function drawBatch(list){
    const count=list.reduce((sum,f)=>sum+(f.pts.length-2)*3,0);if(!count)return;
    if(count*15>packed.length)packed=new Float32Array(count*15*2);
    let index=0;
@@ -179,7 +208,7 @@ function createSeascape(){
    gl.useProgram(mesh);gl.bindBuffer(gl.ARRAY_BUFFER,meshBuffer);gl.bufferData(gl.ARRAY_BUFFER,packed.subarray(0,index),gl.DYNAMIC_DRAW);
    const sizes=[3,3,3,4,1,1];let offset=0;
    attrs.forEach((at,i)=>{gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,sizes[i],gl.FLOAT,false,60,offset);offset+=4*sizes[i]});
-   gl.uniform3f(uniforms[0],camX,camY,camZ);gl.uniform1f(uniforms[1],t);gl.uniform1f(uniforms[2],storm);
+   gl.uniform3f(uniforms[0],camX,camY,camZ);gl.uniform1f(uniforms[1],t);gl.uniform1f(uniforms[2],storm);gl.uniform1i(uniforms[3],0);gl.uniform2f(uniforms[4],gl.drawingBufferWidth,gl.drawingBufferHeight);gl.uniform2f(uniforms[5],cy,-sy);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,count);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);attrs.forEach(at=>gl.disableVertexAttribArray(at));
  }
  function drawSky(){if(gl.isContextLost())return false;
@@ -459,15 +488,21 @@ function wave(){
      const outer=j<sectionSteps*.53;
      const shade=outer?["#226674","#2b7881","#378c91","#449b9d"]:["#0c5667","#126477","#216e7a","#267b83"];
      const foam=j===13||j===14;
-     face([prev[j],row[j],row[j+1],prev[j+1]],foam?"#cfebe0":shade[Math.min(3,Math.floor((j%14)/3.5))]);
+     const lip=Math.exp(-(((j+.5-14)/5.6)**2));
+     const opacity=Math.round(255*(1-.83*lip)).toString(16).padStart(2,"0");
+     face([prev[j],row[j],row[j+1],prev[j+1]],(foam?"#cfebe0":shade[Math.min(3,Math.floor((j%14)/3.5))])+opacity);
    }
    if(k===0||k===rows){
      // A packed cross-section at either end gives the lip thickness at glancing angles.
      const spans=[[0,26,2,25],[2,25,4,24],[4,24,6,23],[6,23,8,22],[8,22,10,21],[10,21,12,20],[12,20,13,19],[13,19,14,17],[14,17,15,16]];
-     for(const [i,j,m,n] of spans)face([row[i],row[m],row[n],row[j]],"#338894");
+     for(const [i,j,m,n] of spans){
+       const opacity=Math.round(236-190*Math.exp(-((((i+m)/2-13)/6)**2))).toString(16).padStart(2,"0");
+       face([row[i],row[m],row[n],row[j]],"#338894"+opacity);
+     }
    }
    prev=row;
  }
+ material=0;
  // World-aligned tendrils of aerated water spread behind the moving face.
  for(let i=0;i<64;i++){
    const u=(s.age*.20+i*.618)%1,z=s.z+(i*.38197%1)*breakerLength;
@@ -538,8 +573,19 @@ function mount(){
  };
  const patch=(points,col)=>face(points.map(v=>bird(...v)),col,points);
  for(const d of [-1,1]){
-   const root=[d*.64,.45,.78],wrist=[d*3.18,1.34+flap,1.53],shoulder=[d*1.52,.97+flap*.35,1.12];
-   const primary=[d*6.83,.98+2.6*flap,-1.2];
+   const load=clamp(d*(.68*bank+.48*(bank-bankLag)),-.75,.75);
+   const drive=cos(wingPhase+.38)*effort;
+   const flex=.19*drive+.32*load;
+   const root=[d*.67,.53+flex*.27,.76];
+   const shoulder=[d*(1.41+.15*load),.96+flap*.37+flex,1.04-.28*load];
+   const wrist=[d*(3.18-.24*load),1.34+flap-.53*load,1.53-.53*load+.24*drive];
+   // The shoulder blade slides over the ribs as the upper wing takes load.
+   loft([[d*.59,.45,-1.05,.08,.08],[d*.72,.64,-.61,.28,.24],
+     [d*.87,.79+flex*.55,.03,.46+.08*load,.36+flex*.32],
+     [shoulder[0]*.83,shoulder[1]-.09,.65,.39,.33+flex*.3],
+     [shoulder[0],shoulder[1],shoulder[2],.16,.15],
+     [shoulder[0],shoulder[1],shoulder[2]+.22,.035,.04]],[],true);
+   const primary=[d*6.83,.98+2.6*flap-.52*d*bankLag,-1.2-.84*d*bankLag];
    const fingers=[primary,[d*5.25,.66+1.9*flap,-1.83],[d*3.70,.34+1.35*flap,-2.14],[d*2.23,.15+.8*flap,-2.18],[d*.66,.05,-1.62]];
    patch([root,shoulder,wrist],thermalLift>.15?"#ffcb7e":"#cc925f");
    for(let j=0;j<fingers.length-1;j++){
@@ -552,7 +598,7 @@ function mount(){
        const p=wrist.map((value,i)=>mix(value,edge[i],v));
        // The fingers lead, then the skin between them fills on the downstroke.
        const camber=scallop*sin(Math.PI*v);
-       p[1]-=camber*(.22+.15*cos(wingPhase-v*.8)+.17*dive);
+       p[1]-=camber*(.22+.15*cos(wingPhase-v*.8)+.17*dive+.17*load);
        p[2]+=camber*.24;return p;
      };
      let lastRow=Array.from({length:5},()=>wrist);
