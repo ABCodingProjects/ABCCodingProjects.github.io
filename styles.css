@@ -72,7 +72,7 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   background-size: auto, 24px 24px, 24px 24px;
   background-position: center;
 }
-.art.art-studios { background: radial-gradient(ellipse at center, #241c16, #141313 72%); }
+.art.art-studios { background: radial-gradient(ellipse at 52% 58%, #31261e, #1a1715 72%); }
 .home { background: #000; --waterfall-width: clamp(17rem, 34vw, 35rem); }
 .home main { position: relative; isolation: isolate; }
 .home main > .wrap {
@@ -105,11 +105,11 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
       animation: title-wave 4s linear infinite;
     }
     .blocks-ready .title-clean {
-      mask-image: linear-gradient(102deg, black 30%, transparent 36% 64%, black 70%);
+      mask-image: linear-gradient(102deg, black 36%, transparent 43% 57%, black 64%);
     }
     .blocks-ready .title-blocks {
       visibility: visible;
-      mask-image: linear-gradient(102deg, transparent 30%, black 36% 64%, transparent 70%);
+      mask-image: linear-gradient(102deg, transparent 36%, black 43% 57%, transparent 64%);
     }
     .home[data-motion-paused] .blocks-ready > span { animation-play-state: paused; }
     @keyframes title-wave {

@@ -42,7 +42,7 @@ function buildBlockTitle(heading) {
   function render() {
     const style = getComputedStyle(clean);
     const size = parseFloat(style.fontSize);
-    const cell = Math.max(3, Math.round(size / 9));
+    const cell = Math.max(3, Math.round(size / 14));
     for (const part of layer.children) {
       const canvas = part.lastChild;
       const box = part.getBoundingClientRect();
@@ -64,12 +64,13 @@ function buildBlockTitle(heading) {
       canvas.width = Math.ceil(box.width);
       canvas.height = Math.ceil(box.height);
       const ctx = canvas.getContext("2d");
-      const tones = ["#eefcff", "#8fdfff", "#5fb9ef", "#d0f6ff", "#f6fdff"];
+      const tones = ["#a6c3d3", "#bad2de", "#cedfea", "#e4eff5", "#f4faff"];
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           if (pixels[(y * cols + x) * 4 + 3] < 56) continue;
-          ctx.fillStyle = tones[(x * 7 + y * 3 + x * y) % tones.length];
-          ctx.fillRect(x * cell, y * cell, cell - .55, cell - .55);
+          const band = .5 + .5 * Math.cos(x * .27 - y * .15);
+          ctx.fillStyle = tones[Math.round(band * (tones.length - 1))];
+          ctx.fillRect(x * cell, y * cell, cell - .28, cell - .28);
         }
       }
     }
@@ -259,7 +260,7 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-// A ribbon of smoke swings the hammer against a heated blade.
+// A profile smith strikes the blade in the flat silhouette of a rock painting.
 function drawStudioForge(ctx, w, h, time) {
   const beat = time / 1.85 + .25;
   const phase = beat % 1;
@@ -284,59 +285,37 @@ function drawStudioForge(ctx, w, h, time) {
     ctx.fill();
   }
 
-  // A single curling ribbon suggests the smith leaning into the swing.
-  const breath = Math.sin(time * 1.6) * 2;
-  const smoke = ctx.createLinearGradient(30, 90, 81, 45);
-  smoke.addColorStop(0, "#242932");
-  smoke.addColorStop(.52, "#727c8a");
-  smoke.addColorStop(1, "#ded5c5");
-  ctx.fillStyle = smoke;
-  ctx.beginPath();
-  ctx.moveTo(19, 92);
-  ctx.bezierCurveTo(59, 79, 26 + breath, 54, 52, 37);
-  ctx.bezierCurveTo(66, 28, 74, 39, 65, 49);
-  ctx.bezierCurveTo(66, 40, 59, 40, 55, 48);
-  ctx.bezierCurveTo(47, 65, 66, 81, 19, 92);
-  ctx.fill();
-  ctx.strokeStyle = "#a5b2bc";
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.moveTo(44, 80);
-  ctx.bezierCurveTo(60, 72, 57, 51 - lift * 3, 80, 58);
-  ctx.stroke();
-
-  // The dark anvil gives the blade one uninterrupted line of silhouette.
-  plate("#48515b", [78,74, 154,74, 146,80, 129,83, 125,90, 134,94, 99,94, 108,88, 106,82, 94,81]);
-  plate("#96a2ab", [78,74, 154,74, 151,76, 84,76]);
-  const steel = ctx.createLinearGradient(88, 72, 159, 72);
-  steel.addColorStop(0, "#a17e67");
-  steel.addColorStop(.45, "#ffb369");
-  steel.addColorStop(.72, "#ffda9c");
-  steel.addColorStop(1, "#c9e9ed");
-  plate(steel, [80,70, 97,70, 100,67, 141,67, 162,63, 150,70, 141,73, 99,73, 96,72, 80,72]);
-  plate("#fff1cc", [102,72, 143,70, 162,63, 150,70, 141,73, 100,73]);
+  // Flat mineral pigments and tapered limbs read like marks on stone.
+  const ochre = "#cc8657";
+  plate(ochre, [40,93, 49,73, 55,62, 63,62, 57,73, 46,91, 48,93]);
+  plate(ochre, [55,64, 63,64, 65,75, 77,90, 82,92, 74,93, 59,78]);
+  plate(ochre, [53,66, 56,49, 63,39, 72,43, 68,54, 61,66]);
+  plate("#e2a370", [63,36, 64,29, 69,26, 76,28, 78,33, 81,35, 76,36, 73,41, 67,40]);
+  plate(ochre, [64,43, 68,41, 75,54, 81,55, 82,60, 71,59]);
+  plate("#a86846", [60,48, 63,49, 66,63, 81,69, 83,72, 62,67]);
+  plate("#9c7159", [81,74, 150,74, 142,80, 128,82, 123,89, 132,93, 100,93, 108,87, 107,82, 92,80]);
+  plate("#f1c89c", [80,70, 98,70, 100,67, 141,67, 160,63, 150,69, 139,72, 100,73, 97,72, 80,72]);
 
   ctx.save();
   ctx.translate(80, 58);
   ctx.rotate(-lift * 1.07);
-  plate("#8997a1", [0,-3, 17,-2, 42,2, 41,6, 15,3, 0,4]);
-  plate("#c38250", [-3,-4, 10,-3, 11,4, 1,6, -4,3]);
-  plate("#8498a7", [32,-7, 45,-7, 49,-3, 48,11, 34,11, 31,6]);
-  plate("#dce9ed", [32,-7, 45,-7, 49,-3, 34,-3]);
-  ctx.fillStyle = "#ffd29b";
-  ctx.fillRect(34, 8.8, 14, 2.2);
+  plate(ochre, [-2,-2, 12,-2, 14,2, 6,5, -2,3]);
+  plate("#ddb385", [9,0, 40,1, 41,5, 9,3]);
+  plate("#e9b47d", [32,-5, 44,-7, 48,-4, 47,9, 34,10, 31,6]);
   ctx.restore();
 
   if (phase >= hit) {
     ctx.globalAlpha = heat;
-    ctx.fillStyle = "#ffe3a9";
-    ctx.fillRect(121 - 22 * after, 69, 2 + 54 * after, 1.5);
-    ctx.globalAlpha = 1 - after;
-    for (let i = 0; i < 6; i++) {
-      const angle = -2.8 + i * .48;
-      const range = after * (21 + (i * 11 % 24));
-      ctx.fillStyle = i % 3 ? "#ffac60" : "#fff0c4";
-      ctx.fillRect(121 + Math.cos(angle) * range, 69 + Math.sin(angle) * range + 12 * after * after, 2.1, 1.8);
+    ctx.fillStyle = "#ffe2af";
+    ctx.fillRect(120 - 20 * after, 68, 2 + 52 * after, 1.2);
+    // Three engraved rays briefly pick up the light from the strike.
+    ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, after * 1.7));
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.translate(121, 67);
+      ctx.rotate(-.6 + i * .69);
+      plate("#efbd88", [-.8,-11, 0,-18 - i % 2 * 3, 1.4,-12]);
+      ctx.restore();
     }
   }
   ctx.restore();
