@@ -201,113 +201,48 @@ function sentinel(ctx, w, h, time) {
   }
 }
 
-const studioCode = [
-  "// Dachshund Dash",
-  "const GRAVITY = 980;",
-  "const HOP = -325;",
-  "const PACE = 180;",
-  "",
-  "function startRun() {",
-  "  player.reset();",
-  "  course.reset();",
-  "  score = 0;",
-  "}",
-  "",
-  "function hop() {",
-  "  if (player.grounded) {",
-  "    player.vy = HOP;",
-  "    player.grounded = false;",
-  "  }",
-  "}",
-  "",
-  "function tick(dt) {",
-  "  player.vy += GRAVITY * dt;",
-  "  player.y += player.vy * dt;",
-  "  floor.catch(player);",
-  "",
-  "  for (const hurdle of course) {",
-  "    hurdle.x -= PACE * dt;",
-  "    if (player.touches(hurdle)) {",
-  "      return endRun(score);",
-  "    }",
-  "    if (player.cleared(hurdle)) {",
-  "      score += hurdle.markPassed();",
-  "    }",
-  "  }",
-  "",
-  "  course.spawnAhead();",
-  "  hud.drawScore(score);",
-  "}",
-  "",
-  "function endRun(score) {",
-  "  best = Math.max(best, score);",
-  "  screen.showResults(score, best);",
-  "}",
-  ""
-].map(line => line.split(/(\/\/.*|\b(?:const|function|if|for|of|return|false)\b|\b\d+\b)/).map((token, i) => ({
-  token,
-  color: i % 2 === 0 ? "#ead9c5" : token.startsWith("//") ? "#af9478" : "#ffc486"
-})));
+const studioInks = ["#ffda98", "#f0a950", "#cb7640", "#efb769"];
 
-function drawStudioEditor(ctx, w, h, time) {
-  const inset = Math.max(9, Math.min(w, h) * 0.075);
-  const width = w - inset * 2;
-  const height = h - inset * 2;
-  const header = Math.min(29, Math.max(20, h * 0.13));
-  const fontSize = Math.min(15, Math.max(8, width * 0.038));
-  const rowHeight = fontSize * 1.65;
-  const top = inset + header;
-  const bottom = inset + height;
-  const scroll = time * 0.78;
-  const start = Math.floor(scroll);
-  const offset = (scroll - start) * rowHeight;
-  const highlight = top + (bottom - top) * 0.47;
-
+function drawStudioMark(ctx, w, h, time) {
+  const unit = Math.min(w, h);
+  const radius = unit * .32;
+  const wave = (1 - Math.cos(time * tau / 8)) / 2;
+  const spread = wave * wave * (3 - 2 * wave);
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(inset, inset, width, height, 5);
-  ctx.clip();
-  ctx.fillStyle = "#101014";
-  ctx.fillRect(inset, inset, width, height);
-  ctx.fillStyle = "#231c18";
-  ctx.fillRect(inset, inset, width, header);
-  ctx.fillStyle = "#a4764c65";
-  ctx.fillRect(inset, top - 1, width, 1);
-  ctx.font = "500 " + (fontSize * 0.9) + "px ui-monospace, Consolas, monospace";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#f5c995";
-  dot(ctx, inset + 10, inset + header / 2, 2);
-  ctx.fillText("dash.js", inset + 19, inset + header / 2);
+  ctx.translate(w / 2, h / 2);
 
-  ctx.beginPath();
-  ctx.rect(inset, top, width, height - header);
-  ctx.clip();
-  ctx.font = fontSize + "px ui-monospace, Consolas, monospace";
-  for (let i = 0; i <= (bottom - top) / rowHeight + 1; i++) {
-    const line = (start + i) % studioCode.length;
-    const y = top + (i + 0.5) * rowHeight - offset;
-    const fade = Math.max(0, Math.min(1, (y - top) / rowHeight, (bottom - y) / rowHeight));
-    const emphasis = Math.max(0, 1 - Math.abs(y - highlight) / rowHeight);
-    ctx.globalAlpha = fade;
-    if (emphasis > 0) {
-      ctx.fillStyle = "rgba(220, 145, 76, " + (emphasis * 0.17) + ")";
-      ctx.fillRect(inset, y - rowHeight / 2, width, rowHeight);
-    }
-    ctx.fillStyle = "#a68b70";
-    ctx.fillText(String(line + 1).padStart(2, "0"), inset + fontSize * 0.65, y);
-    let x = inset + fontSize * 2.65;
-    for (const { token, color } of studioCode[line]) {
-      ctx.fillStyle = color;
-      ctx.fillText(token, x, y);
-      x += ctx.measureText(token).width;
-    }
+  // Four fixed registration marks frame the changing silhouette.
+  const margin = unit * .44;
+  const tick = unit * .045;
+  ctx.strokeStyle = "#89694b";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-margin + tick, -margin);
+    ctx.lineTo(-margin, -margin);
+    ctx.lineTo(-margin, -margin + tick);
+    ctx.stroke();
+    ctx.rotate(Math.PI / 2);
+  }
+
+  ctx.rotate(spread * Math.PI / 8);
+  for (const ink of studioInks) {
+    ctx.save();
+    const offset = unit * (.009 + spread * .085);
+    ctx.translate(offset, -offset);
+    ctx.rotate(-spread * Math.PI / 5);
+    ctx.scale(radius, radius);
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(0, -1);
+    ctx.bezierCurveTo(.09, -.37, .37, -.09, 1, 0);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.rotate(Math.PI / 2);
   }
   ctx.restore();
-
-  ctx.strokeStyle = "#a4764c75";
-  ctx.beginPath();
-  ctx.roundRect(inset + 0.5, inset + 0.5, width - 1, height - 1, 5);
-  ctx.stroke();
 }
 
 function mountArt(art, draw, name) {
@@ -399,7 +334,7 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-studios", drawStudioEditor, "code scroll"],
+  [".art-studios", drawStudioMark, "Studios animation"],
   [".art-signal", signalChart, "chart"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
