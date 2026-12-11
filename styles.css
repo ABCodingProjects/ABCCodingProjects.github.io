@@ -80,7 +80,16 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   margin-left: max(1.5rem, calc((100vw - var(--width)) / 2));
   margin-right: var(--waterfall-width);
 }
-.home .hero { grid-template-columns: 1fr; }
+.home .hero { grid-template-columns: 1fr; padding-block: clamp(1rem, 4vh, 2.5rem) .85rem; }
+.home .eyebrow { margin-bottom: .45rem; }
+.home h1 { font-size: clamp(2.3rem, 5vw, 4.75rem); }
+.home .divisions { padding-block: .5rem 2rem; }
+.home .divisions h2 { font-size: 1.05rem; letter-spacing: -.02em; }
+.home .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 1.5vw, 1rem); margin-top: .75rem; }
+.home .card .art { min-height: 0; height: clamp(3rem, 12vh, 7.5rem); }
+.home .card-copy { padding: .5rem clamp(.5rem, 1.5vw, 1rem) .7rem; gap: .15rem .25rem; line-height: 1.25; }
+.home .card h3 { font-size: clamp(1rem, 2vw, 1.35rem); }
+.home .card p { font-size: clamp(.8rem, 1.4vw, .95rem); }
 .waterfall-rail {
   position: absolute;
   inset: 0 0 0 auto;
@@ -96,14 +105,18 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   background: transparent;
 }
 .waterfall-rail .art-toggle { pointer-events: auto; }
+@media (min-width: 40rem) and (max-height: 30rem) {
+  .home .header-inner { min-height: 3rem; padding-block: .35rem; }
+  .home .hero { padding-block: .5rem; }
+  .home .hero h1 { font-size: 2.25rem; }
+  .home .card { display: grid; grid-template-columns: 32% 1fr; align-items: stretch; }
+  .home .card .art { height: auto; border: 0; }
+}
 @media (max-width: 52rem) {
   .home { --waterfall-width: clamp(4.75rem, 19vw, 10rem); }
   .home main > .wrap { margin-left: 1rem; }
   .home h1 { font-size: clamp(2.45rem, 9.5vw, 4.75rem); }
   .waterfall-rail .art-toggle { bottom: 1rem; right: .35rem; max-width: calc(100% - .7rem); }
-}
-@media (max-width: 60rem) {
-  .home .card-grid { grid-template-columns: 1fr; }
 }
 .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .art-toggle { position: absolute; right: .65rem; bottom: .65rem; font-size: .75rem; padding: .2rem .5rem; color: var(--text); background: #0a0d12; border: 1px solid #607585; border-radius: .25rem; cursor: pointer; }
