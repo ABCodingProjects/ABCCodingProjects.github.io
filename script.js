@@ -203,15 +203,20 @@ function sentinel(ctx, w, h, time) {
 
 // Arc winds up overhead before striking the blade.
 function drawStudioForge(ctx, w, h, time) {
-  const beat = time / 2.65 + .25;
-  const phase = beat % 1;
-  const hit = .62;
+  const phase = (time / 2.75 + .79) % 1;
+  const hit = .36;
   const smooth = x => x * x * (3 - 2 * x);
-  const lift = phase < .38 ? .68 + .32 * smooth(phase / .38)
-    : phase < hit ? 1 - smooth((phase - .38) / (hit - .38))
-    : .68 * smooth((phase - hit) / (1 - hit));
+  // Gravity gathers speed on the way down. Recovery takes the long way back
+  // to the apex, with a short contact interval for the knees to take the load.
+  function elevation(at) {
+    if (at < hit) return 1 - (at / hit) ** 2.25;
+    const recovery = Math.max(0, (at - hit - .045) / (1 - hit - .045));
+    return smooth(recovery);
+  }
+  const lift = elevation(phase);
   const after = Math.max(0, (phase - hit) / (1 - hit));
-  const heat = phase < hit ? 0 : Math.exp(-6 * after);
+  const absorb = after * 24 * Math.exp(1 - after * 24);
+  const heat = phase < hit ? 0 : Math.exp(-9 * after);
   const scale = Math.min(w / 178, h / 100);
   ctx.save();
   ctx.translate((w - 178 * scale) / 2, (h - 100 * scale) / 2);
@@ -250,10 +255,9 @@ function drawStudioForge(ctx, w, h, time) {
   const ink = "#ffab62";
   const charcoal = "#db783e";
   const wash = "#374049";
-  const recoil = phase < hit ? 0 : Math.sin(after * Math.PI * 3) * Math.exp(-after * 8);
-  const angle = -.02 - 3.16 * lift - .32 * recoil;
-  const wristX = 88 - 23 * lift + 11 * Math.sin(Math.PI * lift);
-  const wristY = 63 - 39 * lift - 6 * Math.sin(Math.PI * lift);
+  const angle = -.02 - 3.76 * lift;
+  const wristX = 88 - 28 * lift + 10 * Math.sin(Math.PI * lift);
+  const wristY = 59.3 - 39 * lift - 6 * Math.sin(Math.PI * lift) + absorb * .9;
   const grip = d => [wristX + d * Math.cos(angle), wristY + d * Math.sin(angle)];
 
   mark(52,94,68,88,2,wash);
@@ -269,13 +273,13 @@ function drawStudioForge(ctx, w, h, time) {
     ctx.closePath();
     ctx.fill();
   }
-  const load = 1 - lift;
+  const load = 1 - elevation((phase + .035) % 1);
   const hipX = 61 + 7 * load;
-  const hipY = 68 + 4 * load;
-  const tilt = -.16 + .85 * load;
+  const hipY = 68 + 4 * load + 2.6 * absorb;
+  const tilt = -.19 + .91 * load + .055 * absorb;
   const shoulderX = hipX + 21 * Math.sin(tilt);
   const shoulderY = hipY - 21 * Math.cos(tilt);
-  const knee = 72 + 6 * load;
+  const knee = 72 + 6 * load + 2 * absorb;
   // The grounded feet stay fixed while the hips travel over the forward knee.
   facet("#a64f29", [hipX-4,hipY-1,hipX+2,hipY+2,58,82,53,83,55,77]);
   facet("#cf7138", [53,82,58,80,54,92,59,94,50,94]);
@@ -320,14 +324,25 @@ function drawStudioForge(ctx, w, h, time) {
   mark(96,84,119,74,1.8,"#546574");
   mark(90,75,156,71,4.4,"#8897a2");
   mark(98,77,149,74,2.1,"#546574");
-  // A luminous bevel and segmented spine distinguish the blade from the bench.
-  contour(91,70, [[104,68,135,69,156,64],[151,69,144,71,138,71],[126,72,110,72,100,72],[96,71,92,73,91,70]], "#f0ab68");
-  mark(103,71,153,66,.85,"#fff0c4");
-  for (let i = 0; i < 6; i++) {
-    const x = 111 + i * 5;
-    ctx.fillStyle = "#614537";
-    ctx.fillRect(x,69 - i * .22,2.4,.85);
+  // Neighboring facets share corners, keeping the cutting edge continuous.
+  ctx.save();
+  ctx.translate(0, absorb * .9);
+  facet("#915333", [91,70, 99,68, 103,65, 119,66, 138,65, 157,61, 150,68, 138,71, 113,73, 99,72, 91,72]);
+  facet("#d98544", [99,68,103,65,113,69,99,72]);
+  facet("#f2aa61", [103,65,119,66,113,69]);
+  facet("#b96a37", [99,72,113,69,113,73]);
+  facet("#de914f", [113,69,119,66,132,68,123,72]);
+  facet("#ffc17b", [119,66,138,65,132,68]);
+  facet("#ae6034", [113,69,123,72,113,73]);
+  facet("#e9a15d", [123,72,132,68,138,71]);
+  facet("#c98249", [132,68,138,65,157,61,150,68,138,71]);
+  facet("#f7c68b", [132,68,157,61,144,66]);
+  if (heat > .02) {
+    ctx.globalAlpha = heat;
+    facet("#fff1c6", [103,65,119,66,113,69]);
+    ctx.globalAlpha = 1;
   }
+  ctx.restore();
   ctx.save();
   ctx.translate(wristX,wristY);
   ctx.rotate(angle);
@@ -338,8 +353,6 @@ function drawStudioForge(ctx, w, h, time) {
   ctx.restore();
 
   if (phase >= hit) {
-    ctx.globalAlpha = heat;
-    mark(115,70,153,66,1.8,"#fff6ce");
     // Pixel fragments travel down separate paths with short, fading afterimages.
     for (let i = 0; i < 8; i++) {
       const t = Math.max(0, after - (i % 3) * .035);
@@ -349,7 +362,7 @@ function drawStudioForge(ctx, w, h, time) {
       for (let echo = 2; echo >= 0; echo--) {
         const u = Math.max(0, t - echo * .055);
         const x = 115 + Math.cos(direction) * speed * u;
-        const y = 69 + Math.sin(direction) * speed * u + 9 * u * u;
+        const y = 66 + Math.sin(direction) * speed * u + 9 * u * u;
         ctx.globalAlpha = (1 - after) * (1 - echo * .34);
         ctx.fillStyle = i % 3 === 0 ? "#fff2cd" : "#ffa457";
         ctx.fillRect(x - size / 2, y - size / 2, size, size);
