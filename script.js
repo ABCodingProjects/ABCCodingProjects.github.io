@@ -372,7 +372,7 @@ for (const [selector, draw, name] of [
   [".art-waterfall", waterfall, "animations"],
   [".art-swarm", swarm, "swarm"],
   [".art-sentinel", sentinel, "shield"],
-  [".art-orchestra", orchestra, "conductor"],
+  [".art-orchestra", createOrchestra(), "light trails"],
   [".art-styrofoam", styrofoam, "cells"],
   [".art-sound", sound, "sound wave"],
   [".art-studios", drawStudioForge, "Studio Forge animation"],
@@ -397,37 +397,85 @@ if (pricing) {
   updateEstimates();
 }
 
-// A conductor coordinates eight satellite pulses on a shared four-beat cycle.
-function orchestra(ctx,w,h,time) {
-  const radius=Math.min(w*.36,h*.39)
-  const beat=time*.45
-  ctx.save()
-  ctx.translate(w/2,h*.46)
-  for(let i=0;i<8;i++){
-    const phase=(beat+i%4*.15)%1
-    const angle=i*tau/8+time*.12
-    const x=Math.cos(angle)*radius*1.4,y=Math.sin(angle)*radius*.88
-    ctx.strokeStyle='#f6b46c66'
-    ctx.lineWidth=1
-    ctx.beginPath()
-    ctx.moveTo(0,0)
-    ctx.quadraticCurveTo(x*.5-y*.28,y*.5+x*.2,x,y)
-    ctx.stroke()
-    const bend=2*phase*(1-phase)
-    ctx.fillStyle='#ffe6b6'
-    dot(ctx,x*phase-y*.28*bend,y*phase+x*.2*bend,2.6)
-    ctx.strokeStyle='#ffbd76'
-    ctx.beginPath()
-    ctx.arc(x,y,5+5*phase**6,0,tau)
-    ctx.stroke()
-    ctx.fillStyle='#ffc97d'
-    dot(ctx,x,y,2+phase**8*4)
+// Share a wandering path, with individual timing and drift for each strand.
+function createOrchestra() {
+  const strands = Array.from({length: 8}, (_, i) => ({
+    phase: Math.random() * tau,
+    speed: 1.15 + Math.random() * 1.65,
+    delay: Math.random() * .42,
+    reach: 1.25 + Math.random() * .95,
+    hue: 24 + i * 3,
+    weight: .56 + Math.random() * .83
+  }));
+  const path = [{x: .16, y: .55, time: -4}];
+
+  function extend() {
+    const last = path.at(-1);
+    let x, y;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      x = .14 + Math.random() * .72;
+      y = .24 + Math.random() * .49;
+      if (Math.hypot(x - last.x, (y - last.y) * .73) > .36) break;
+    }
+    path.push({x, y, time: last.time + .83 + Math.random() * .83});
   }
-  ctx.shadowColor='#ffad53'
-  ctx.shadowBlur=14
-  ctx.fillStyle='#ffe6b6'
-  dot(ctx,0,0,7+2*Math.cos(beat*tau*2))
-  ctx.restore()
+
+  function position(t) {
+    const i = path.findIndex(p => p.time > t);
+    const a = path[i - 2], b = path[i - 1], c = path[i], d = path[i + 1];
+    const span = c.time - b.time;
+    const u = (t - b.time) / span;
+    function curve(key) {
+      const incoming = (c[key] - a[key]) * span / (c.time - a.time);
+      const outgoing = (d[key] - b[key]) * span / (d.time - b.time);
+      return b[key] + (c[key] - b[key]) * u*u*(3 - 2*u)
+        + u*(1 - u) * ((1 - u)*incoming - u*outgoing);
+    }
+    return [curve('x'), curve('y')];
+  }
+
+  return function orchestra(ctx, w, h, time) {
+    while (path.length < 4 || path.at(-2).time <= time) extend();
+    while (path[2].time < time - 2.7) path.shift();
+    const size = Math.min(w / 230, h / 125);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const strand of strands) {
+      const {phase, speed, delay, reach, hue, weight} = strand;
+      const samples = [];
+      for (let i = 0; i <= 48; i++) {
+        const t = time - delay - reach * (1 - i / 48);
+        const [x, y] = position(t);
+        const spread = .10 + .048 * Math.sin(t * 1.74 + phase);
+        samples.push([
+          w * (x + .055 * Math.sin(t * speed + phase)),
+          h * (y + spread * Math.sin(t * speed * 1.39 + phase) + .045 * Math.cos(t * 4.1 + phase))
+        ]);
+      }
+      // Draw a soft amber halo beneath a tapered, near-white filament.
+      for (const [width, opacity, light] of [[8, .035, 49], [3, .115, 50], [1, .8, 68]]) {
+        for (let i = 0; i < 48; i += 4) {
+          const strength = (i + 4) / 48;
+          ctx.lineWidth = Math.max(.36, size * weight * width * (.18 + .82 * strength));
+          ctx.strokeStyle = 'hsla(' + hue + ',100%,' + light + '%,' + opacity * strength * strength + ')';
+          ctx.beginPath();
+          ctx.moveTo(...samples[i]);
+          for (let j = i + 1; j <= i + 4; j++) ctx.lineTo(...samples[j]);
+          ctx.stroke();
+        }
+      }
+      const [x, y] = samples.at(-1);
+      const radius = Math.max(4, 9 * size * weight);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      glow.addColorStop(0, '#fff6cb');
+      glow.addColorStop(.19, '#ffbf5877');
+      glow.addColorStop(1, '#ff8c2400');
+      ctx.fillStyle = glow;
+      dot(ctx, x, y, radius);
+    }
+    ctx.restore();
+  };
 }
 
 // Overlapping honeycomb cells rise, lock together and settle in a travelling wave.
