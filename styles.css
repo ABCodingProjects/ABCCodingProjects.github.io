@@ -187,3 +187,14 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
 .labs-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; color: var(--text); }
 .labs-panel details { border-top: 1px solid var(--line); padding-block: .75rem; }
 .labs-panel summary { cursor: pointer; }
+
+.home .card .art {height:clamp(7rem,22vh,14rem)}
+.beats {display:flex;align-items:center;flex-wrap:wrap;gap:1.5rem;padding:1.4rem;background:linear-gradient(120deg,#231b20,#111922);border:1px solid #42353a;border-radius:.7rem;margin-bottom:1.5rem}
+.beats audio {max-width:100%;margin-left:auto}
+.beats p {color:#c5bfc3}
+.beats .eyebrow {color:#ffc295}
+.record {width:5rem;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#17161a 4%,#ec9562 5% 28%,transparent 29%),repeating-radial-gradient(#131217 0 2px,#34313b 3px 4px);box-shadow:0 6px 20px #0008;position:relative}
+.record:after {content:"";position:absolute;top:15%;left:48%;width:3%;height:14%;background:#ffd5b9}
+@media(prefers-reduced-motion:no-preference){.playing .record{animation:spin-record 3.2s linear infinite}}
+@keyframes spin-record {to{transform:rotate(360deg)}}
+@media(max-width:52rem){.home .card-grid{grid-template-columns:1fr}.home .card .art{height:clamp(4rem,12vh,7rem)}.beats audio{width:100%}}

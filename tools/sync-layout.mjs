@@ -4,10 +4,10 @@ import { readFile, writeFile } from "node:fs/promises";
 const home = await readFile("index.html", "utf8");
 const header = home.slice(0, home.indexOf('  <main id="main">'));
 const footer = home.slice(home.indexOf("  </main>"));
-const routes = ["swarm", "studios", "sentinel", "signal"];
+const routes = ["defence", "swarm", "studios", "sentinel", "signal"];
 
 function relativeLinks(markup) {
-  return markup.replaceAll(/((?:href|src)=")(?:\.\/)?(styles\.css|script\.js|swarm\/|studios\/|sentinel\/|signal\/)/g, "$1../$2")
+  return markup.replaceAll('href="./#about"', 'href="../#about"').replaceAll('href="./">Home', 'href="../">Home').replaceAll(/((?:href|src)=")(?:\.\/)?(defence\/|styles\.css|script\.js|swarm\/|studios\/|sentinel\/|signal\/)/g, "$1../$2")
     .replace('href="./" aria-current="page"', 'href="../"');
 }
 

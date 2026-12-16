@@ -19,19 +19,19 @@
       <a class="brand" href="../"><span aria-hidden="true"></span>Smokey Hollow Labs</a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" hidden>Menu</button>
       <nav id="primary-nav" aria-label="Primary">
-          <a href="../swarm/">Swarm</a>
-          <a href="../studios/" aria-current="page">Studio Forge</a>
-          <a href="../sentinel/">Sentinel</a>
-          <a href="../signal/">Signal</a>
+          <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/" aria-current="page">Studios</a>
+          <a href="../#about">About</a>
       </nav>
     </div>
   </header>
   <main id="main">
     <section class="wrap hero division-hero">
       <div>
-        <p class="eyebrow">Interactive entertainment</p>
+        <p class="eyebrow">Smokey Hollow Studios</p>
         <h1>Studio Forge</h1>
-        <p class="headline">Small games with room for one more run.</p>
+        <p class="headline">Games and music from the forge.</p>
         <p class="intro">Fly a Cinderwing across Emberwake’s volcanic bay, or explore six arcade and puzzle games.</p>
         <a class="button" href="emberwake/">Play Emberwake <span aria-hidden="true">↗</span></a>
       </div>
@@ -39,6 +39,86 @@
         <div class="art art-studios" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
         <figcaption>Arc at the forge</figcaption>
       </figure>
+    </section>
+    <section class="wrap beats" aria-labelledby="beats-title">
+      <div class="record" aria-hidden="true"></div>
+      <div><p class="eyebrow">Studio Forge / Music</p><h2 id="beats-title">Studio Beats</h2>
+      <p>After Rain · Lo-fi keys and brushed drums · 76 BPM</p></div>
+      <audio controls loop preload="metadata" aria-label="After Rain by Studio Beats"></audio>
+      <script>
+// After Rain • 16 bars at 76 BPM. Render voices into a circular buffer for a clean loop.
+function afterRain() {
+  const rate = 24000, beat = 60/76
+  const track = new Float32Array(Math.round(rate*beat*64))
+  let seed = 76
+  const noise = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0)/2147483648)-1
+  function voice(start, duration, sample) {
+    const first = Math.round(start*beat*rate)
+    for (let i=0;i<duration*rate;i++) {
+      const fade = Math.min(1,(duration-i/rate)*30)
+      track[(first+i)%track.length] += sample(i/rate)*fade
+    }
+  }
+  function keys(start,note,gain,decay) {
+    const omega = 2*Math.PI*440*2**((note-69)/12)
+    voice(start,decay*4,t=>{
+      const phase = omega*t+.11*Math.sin(16*t)
+      return gain*(1-Math.exp(-120*t))*Math.exp(-t/decay)*
+        (Math.sin(phase+.47*Math.sin(phase*2)*Math.exp(-6*t))+.18*Math.sin(phase*1.004))
+    })
+  }
+  const chords = [[38,53,57,60,64],[31,53,57,59,64],[36,52,55,59,62],[33,52,55,60,64]]
+  const melody = [[72,76,74],[71,69,67],[64,67,71],[72,69,64]]
+  for(let bar=0;bar<16;bar++){
+    const b=bar*4, [bass,...chord]=chords[bar%4]
+    chord.forEach((note,i)=>{
+      keys(b+.02*i,note,.084,1.16)
+      keys(b+2.56+.012*i,note,.043,.58)
+    })
+    keys(b,bass,.19,.82)
+    keys(b+2.48,bass+12,.09,.44)
+    if(bar%4!==0)melody[bar%4].forEach((note,i)=>{
+      const at=b+[.54,1.77,3.04][i]
+      keys(at,note+(bar>=8&&i===1?5:0),.075,.43)
+      keys(at+.75,note,.021,.36)
+    })
+    for(const pos of [0,2.54,...(bar%2?[3.76]:[])]){
+      voice(b+pos,.38,t=>.33*Math.sin(300*t+12*(1-Math.exp(-34*t)))*Math.exp(-12*t))
+    }
+    for(const pos of [1.04,3.04]){
+      let filtered=0
+      voice(b+pos,.29,t=>((filtered=.64*filtered+.36*noise())*.27+.08*Math.sin(1140*t))*Math.exp(-18*t))
+    }
+    for(let i=0;i<8;i++){
+      let last=0
+      voice(b+i*.5+(i%2?.06:0),.13,t=>{
+        const next=noise(), high=next-last
+        last=next
+        return high*(i%2?.022:.013)*Math.exp(-39*t)
+      })
+    }
+  }
+  const bytes=new ArrayBuffer(44+track.length*2), wav=new DataView(bytes)
+  const tag=(i,s)=>[...s].forEach((ch,j)=>wav.setUint8(i+j,ch.charCodeAt(0)))
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,value] of [[4,bytes.byteLength-8],[16,16],[24,rate],[28,rate*2],[40,bytes.byteLength-44]])wav.setUint32(i,value,true)
+  for(const [i,value] of [[20,1],[22,1],[32,2],[34,16]])wav.setUint16(i,value,true)
+  track.forEach((value,i)=>wav.setInt16(44+2*i,Math.tanh(value*1.7)*30000,true))
+  return bytes
+}
+
+const player=document.querySelector('.beats audio')
+const source=URL.createObjectURL(new Blob([afterRain.toString(), '\nconst audio=afterRain();postMessage(audio,[audio])'],{type:'text/javascript'}))
+const renderer=new Worker(source)
+renderer.onmessage=({data})=>{
+  player.src=URL.createObjectURL(new Blob([data],{type:'audio/wav'}))
+  renderer.terminate()
+  URL.revokeObjectURL(source)
+}
+window.addEventListener('pagehide',()=>renderer.terminate(),{once:true})
+player.onplay=()=>player.closest('.beats').classList.add('playing')
+player.onpause=()=>player.closest('.beats').classList.remove('playing')
+      </script>
     </section>
     <section class="wrap details" aria-label="Studio Forge focus areas">
       <article><h2>Table Rally</h2><p>Play a quick table tennis match against the computer. Three difficulty levels, first to seven.</p><a class="button" href="table-rally/">Play Table Rally</a></article>
@@ -53,10 +133,10 @@
     <div class="wrap footer-inner">
       <p>© 2026 Smokey Hollow Labs</p>
       <nav aria-label="Footer">
-        <a href="../swarm/">Swarm</a>
-          <a href="../studios/" aria-current="page">Studio Forge</a>
-          <a href="../sentinel/">Sentinel</a>
-          <a href="../signal/">Signal</a>
+        <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/" aria-current="page">Studios</a>
+          <a href="../#about">About</a>
         <a href="https://github.com/ABCodingProjects">GitHub</a>
       </nav>
     </div>
