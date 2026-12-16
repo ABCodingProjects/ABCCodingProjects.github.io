@@ -376,7 +376,7 @@ for (const [selector, draw, name] of [
   [".art-styrofoam", styrofoam, "cells"],
   [".art-sound", sound, "sound wave"],
   [".art-studios", drawStudioForge, "Studio Forge animation"],
-  [".art-signal", signalChart, "chart"]
+  [".art-signal", signalChart, "signal"]
 ]) {
   document.querySelectorAll(selector).forEach(art => mountArt(art, draw, name));
 }
@@ -478,7 +478,7 @@ function createOrchestra() {
   };
 }
 
-// Overlapping honeycomb cells rise, lock together and settle in a travelling wave.
+// A blue pulse travels across the open honeycomb.
 function styrofoam(ctx,w,h,time) {
   const size=Math.min(w/17,h/10)
   ctx.save()
@@ -489,20 +489,16 @@ function styrofoam(ctx,w,h,time) {
     const distance=Math.hypot(x,y)/size
     if(distance>7.18)continue
     const lift=(.5+.5*Math.cos(time*2.1-distance*.81))**4
-    for(let layer=1;layer>=0;layer--){
-      const scale=size*(.89+.08*lift)
-      ctx.beginPath()
-      for(let i=0;i<6;i++){
-        const a=tau*(i+.5)/6
-        ctx.lineTo(x+Math.cos(a)*scale,y+Math.sin(a)*scale+layer*size*.46-lift*size*.58)
-      }
-      ctx.closePath()
-      ctx.fillStyle=layer?'#18375a':'rgb('+(34+107*lift)+','+(69+126*lift)+','+(103+141*lift)+')'
-      ctx.strokeStyle=layer?'#476787':'#b8e9ffaf'
-      ctx.lineWidth=.8
-      ctx.fill()
-      ctx.stroke()
+    const scale=size*(.84+.065*lift)
+    ctx.beginPath()
+    for(let i=0;i<6;i++){
+      const a=tau*(i+.5)/6
+      ctx.lineTo(x+Math.cos(a)*scale,y+Math.sin(a)*scale-lift*size*.18)
     }
+    ctx.closePath()
+    ctx.strokeStyle=`hsla(${211-12*lift},100%,${62+13*lift}%,${.72+.28*lift})`
+    ctx.lineWidth=.95+.45*lift
+    ctx.stroke()
   }
   ctx.restore()
 }
