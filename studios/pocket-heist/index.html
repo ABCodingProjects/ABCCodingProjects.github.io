@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A turn-based stealth puzzle from Studio Forge. Collect the chips and slip past the patrols.">
+<title>Pocket Heist · Studio Forge</title>
+<style>
+:root{color-scheme:dark;--bg:#17101e;--panel:#20172a;--line:#4c385e;--ink:#fcf2ff;--muted:#d0bcd8;--pink:#f4a9ec;--cyan:#9aeddd;--alarm:#f49c80;font:16px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main{width:min(100% - 2rem,37rem);margin:auto;padding:1.25rem 0 2.5rem}header,.footer{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}header{font-size:.82rem;color:var(--muted)}a{color:var(--pink);text-underline-offset:4px}h1{margin:.85rem 0 .35rem;font-size:clamp(2.5rem,9vw,4.5rem);letter-spacing:-.075em;line-height:1}p{margin:.45rem 0;color:var(--muted)}.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:1rem;background:var(--panel);border:1px solid var(--line);border-radius:.7rem .7rem 0 0}.hud div{padding:.5rem .65rem}.hud div+div{border-left:1px solid var(--line)}.hud span{display:block;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.09em}.hud strong{font-size:1.08rem;font-variant-numeric:tabular-nums}.stage{position:relative;border:1px solid var(--line);border-top:0;border-radius:0 0 .7rem .7rem;background:#160f20;padding:.6rem}.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;touch-action:manipulation}.cell{position:relative;display:grid;place-items:center;aspect-ratio:1;background:#271d34;border-radius:.18rem;color:var(--ink);font-size:clamp(.8rem,3.3vw,1.4rem);font-weight:750;cursor:pointer;user-select:none}.wall{cursor:default;background:repeating-linear-gradient(135deg,#392749,#392749 6px,#422e52 6px,#422e52 8px);box-shadow:inset 0 0 0 1px #533960}.danger{background:repeating-linear-gradient(135deg,#603137,#603137 5px,#522a34 5px,#522a34 9px);color:var(--alarm)}.exit{border:1px dashed #a591b7;color:#d5bfd8}.open{background:#20473e;border-color:var(--cyan);color:var(--cyan)}.chip{color:#ffd893}.guard{color:#fff;background:#8c3d45}.runner{color:#251732;background:var(--pink);box-shadow:inset 0 0 0 2px #ffe1fc}.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#171022df;padding:.75rem;border-radius:inherit}.overlay[hidden]{display:none}.overlay h2{margin:0;font-size:clamp(1.45rem,5vw,2.3rem);letter-spacing:-.04em}.overlay p{max-width:37ch;margin:.45rem auto .85rem;font-size:.88rem}button{font:inherit;cursor:pointer;background:#32233f;color:#fff;border:1px solid var(--line);border-radius:.38rem;padding:.42rem .65rem}.primary{background:var(--pink);color:#27192d;border-color:var(--pink);font-weight:750}button:disabled{opacity:.48;cursor:default}:focus-visible{outline:2px solid #fff;outline-offset:3px}.footer{align-items:flex-start;margin-top:.7rem}.footer p{font-size:.8rem;max-width:28ch}.pad{display:grid;grid-template-columns:repeat(3,2.65rem);gap:.25rem}.pad button{height:2.3rem;padding:0}.pad button:first-child{grid-column:2}.pad button:nth-child(2){grid-column:1}.status{font-size:.82rem;min-height:1.3em;color:var(--pink)}.legend{font-size:.72rem;color:var(--muted);margin-top:.45rem}.legend b{color:var(--alarm)}@media(max-width:430px){main{width:calc(100% - 1rem);padding-top:.75rem}.stage{padding:.37rem}.cell{border-radius:.12rem}.board{gap:2px}.hud span{letter-spacing:.04em}.footer{gap:.3rem .55rem}}
+</style>
+<style>
+.plan-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.plan-count{color:var(--muted);font-size:.8rem}.cell[data-step]{outline:1px solid var(--pink);outline-offset:-2px}.cell[data-step]::after{content:attr(data-step);position:absolute;bottom:.04rem;right:.13rem;color:#fff;background:#341c42;border-radius:.15rem;padding:0 .13rem;font-size:.54rem;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<header><span>Studio Forge</span><a href="../index.html">Back to Studio Forge</a></header>
+<h1>Pocket Heist</h1>
+<p>Steal the data chips and reach the exit. The guards move when you do.</p>
+<div class="hud">
+  <div><span>Room</span><strong id="room">1 / 3</strong></div><div><span>Chips</span><strong id="chips">0 / 2</strong></div><div><span>Turns</span><strong id="turns">0</strong></div>
+</div>
+<div class="stage">
+  <div class="board" id="board" tabindex="0" role="group" aria-label="Pocket Heist board" aria-describedby="instructions"></div>
+  <div class="overlay" id="overlay">
+    <div><h2 id="title">The night shift</h2><p id="detail">Take both chips before you head for the exit. A striped tile is in a guard’s line of sight.</p><button class="primary" id="play">Start heist</button></div>
+  </div>
+</div>
+<div class="legend">◆ Chip · ◎ You · ▣ Exit · <b>Striped tiles are watched</b></div>
+<div class="footer">
+  <div><p id="instructions">Use arrows, WASD, or tap beside your last queued move. Plan up to six moves, then play them.</p><button id="reset" disabled>Restart room</button></div>
+  <div id="pad" class="pad" aria-label="Move controls">
+    <button type="button" data-move="up" aria-label="Move up" disabled>↑</button>
+    <button type="button" data-move="left" aria-label="Move left" disabled>←</button>
+    <button type="button" data-move="wait" aria-label="Wait one turn" disabled>Wait</button>
+    <button type="button" data-move="right" aria-label="Move right" disabled>→</button>
+    <button type="button" data-move="down" aria-label="Move down" disabled>↓</button>
+  </div>
+</div>
+<div class="plan-controls"><button class="primary" id="execute" disabled>Play plan</button><button id="undo" disabled>Undo move</button><span class="plan-count" id="plan-count">0 / 6 planned</span></div>
+<p class="status" id="status" role="status"></p>
+</main>
+<script>
+"use strict";
+const rooms = [
+  { name: "The archive", map: ["#########", "#S..#..E#", "#...#...#", "#.C...C.#", "#.#.#...#", "#.......#", "#########"],
+    patrols: [[[5,2],[6,2],[7,2],[7,3],[7,4],[6,4],[5,4],[5,3]]] },
+  { name: "The server room", map: ["#########", "#S..#..E#", "#.#...#.#", "#.C.#...#", "#...#C..#", "#.......#", "#########"],
+    patrols: [[[3,1],[3,2],[4,2],[5,2],[5,1],[5,2],[4,2],[3,2]], [[5,5],[6,5],[7,5],[7,4],[6,4],[5,4]]] },
+  { name: "The vault", map: ["#########", "#S......#", "#.#.#.#E#", "#.C.#...#", "#...#.#.#", "#.....C.#", "#########"],
+    patrols: [[[3,1],[4,1],[5,1],[6,1],[7,1],[6,1],[5,1],[4,1]], [[1,4],[1,5],[2,5],[3,5],[3,4],[3,3],[2,3],[1,3]]] }
+];
+const moves = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0], wait:[0,0] };
+const board = document.querySelector("#board");
+const overlay = document.querySelector("#overlay");
+const play = document.querySelector("#play");
+const status = document.querySelector("#status");
+const reset = document.querySelector("#reset");
+const execute = document.querySelector("#execute");
+const undo = document.querySelector("#undo");
+const controls = [...document.querySelectorAll("[data-move]"), reset];
+const tile = (x, y) => y * 9 + x;
+const cells = Array.from({ length: 63 }, (_, i) => {
+  const cell = document.createElement("div");
+  cell.dataset.tile = i;
+  board.append(cell);
+  return cell;
+});
+let roomIndex = 0;
+let mode = "ready";
+let turns = 0;
+let totalMoves = 0;
+let start = 0;
+let player = 0;
+let exit = 0;
+let remaining = new Set();
+let plan = [];
+let replaying = false;
+const limit = 6;
+
+function getRoom(index = roomIndex) { return rooms[index]; }
+function isWall(index, room = getRoom()) { return room.map[Math.floor(index / 9)]?.[index % 9] !== undefined ? room.map[Math.floor(index / 9)][index % 9] === "#" : true; }
+
+function threats(turn, room = getRoom()) {
+  const watched = new Set();
+  const guards = new Map();
+  for (const path of room.patrols) {
+    const position = turn % path.length;
+    const [x, y] = path[position];
+    const [nx, ny] = path[(position + 1) % path.length];
+    const dx = Math.sign(nx - x);
+    const dy = Math.sign(ny - y);
+    guards.set(tile(x, y), dx ? (dx > 0 ? "▶" : "◀") : (dy > 0 ? "▼" : "▲"));
+    for (let range = 1; range <= 3; range++) {
+      const index = tile(x + dx * range, y + dy * range);
+      if (isWall(index, room)) break;
+      watched.add(index);
+    }
+  }
+  return { watched, guards };
+}
+
+function loadRoom() {
+  turns = 0;
+  remaining = new Set();
+  getRoom().map.forEach((row, y) => {
+    [...row].forEach((value, x) => {
+      if (value === "S") start = tile(x, y);
+      if (value === "C") remaining.add(tile(x, y));
+      if (value === "E") exit = tile(x, y);
+    });
+  });
+  player = start;
+  render();
+}
+
+function render() {
+  const { watched, guards } = threats(turns);
+  const planPositions = new Map();
+  let planned = player;
+  for (const [i, direction] of plan.entries()) {
+    const [dx, dy] = moves[direction];
+    planned += dx + dy * 9;
+    planPositions.set(planned, i + 1);
+  }
+  for (let index = 0; index < cells.length; index++) {
+    const cell = cells[index];
+    cell.className = "cell";
+    let glyph = "";
+    if (isWall(index)) cell.classList.add("wall");
+    if (watched.has(index)) cell.classList.add("danger");
+    if (index === exit) {
+      cell.classList.add("exit");
+      if (!remaining.size) cell.classList.add("open");
+      glyph = "▣";
+    }
+    if (remaining.has(index)) {
+      cell.classList.add("chip");
+      glyph = "◆";
+    }
+    if (guards.has(index)) {
+      cell.classList.add("guard");
+      glyph = guards.get(index);
+    }
+    if (index === player) {
+      cell.classList.add("runner");
+      glyph = "◎";
+    }
+    cell.textContent = glyph;
+    if (planPositions.has(index)) cell.dataset.step = planPositions.get(index);
+    else delete cell.dataset.step;
+  }
+  document.querySelector("#room").textContent = (roomIndex + 1) + " / " + rooms.length;
+  document.querySelector("#chips").textContent = (2 - remaining.size) + " / 2";
+  document.querySelector("#turns").textContent = turns;
+  board.setAttribute("aria-label", getRoom().name + ", position row " + (Math.floor(player / 9) + 1) + ", column " + (player % 9 + 1));
+  execute.disabled = mode !== "playing" || replaying || !plan.length;
+  undo.disabled = execute.disabled;
+  document.querySelector("#plan-count").textContent = plan.length + " / " + limit + " planned";
+}
+
+function show(title, text, action) {
+  plan = [];
+  replaying = false;
+  document.querySelector("#title").textContent = title;
+  document.querySelector("#detail").textContent = text;
+  play.textContent = action;
+  overlay.hidden = false;
+  for (const control of controls) control.disabled = true;
+  render();
+  play.focus({ preventScroll: true });
+}
+
+function begin() {
+  if (mode === "won") {
+    roomIndex = 0;
+    totalMoves = 0;
+  }
+  if (mode === "cleared") roomIndex++;
+  plan = [];
+  replaying = false;
+  mode = "playing";
+  loadRoom();
+  overlay.hidden = true;
+  for (const control of controls) control.disabled = false;
+  status.textContent = getRoom().name + ". Collect both chips.";
+  board.focus({ preventScroll: true });
+}
+
+function move(direction) {
+  if (mode !== "playing" || !moves[direction]) return;
+  const [dx, dy] = moves[direction];
+  const next = player + dy * 9 + dx;
+  if (isWall(next)) return;
+  const current = threats(turns);
+  player = next;
+  turns++;
+  const incoming = threats(turns);
+  if (current.guards.has(next) || incoming.guards.has(next) || incoming.watched.has(next)) {
+    mode = "caught";
+    render();
+    status.textContent = "A patrol spotted you.";
+    show("Spotted", "Watch which way the guards face after their next step.", "Try room again");
+    return;
+  }
+  if (remaining.delete(next)) status.textContent = remaining.size ? "One chip left." : "Exit unlocked.";
+  else if (direction === "wait") status.textContent = "You wait one turn.";
+  render();
+  if (next !== exit) return;
+  if (remaining.size) {
+    status.textContent = "Collect both chips to unlock this exit.";
+    return;
+  }
+  totalMoves += turns;
+  if (roomIndex + 1 < rooms.length) {
+    mode = "cleared";
+    status.textContent = "Room cleared.";
+    show("Room cleared", "You reached the exit in " + turns + " turns.", "Next room");
+    return;
+  }
+  mode = "won";
+  status.textContent = "Heist complete.";
+  let best = 0;
+  try {
+    best = Number(localStorage.getItem("pocket-heist-best")) || 0;
+    if (!best || totalMoves < best) localStorage.setItem("pocket-heist-best", String(totalMoves));
+  } catch {}
+  show("Heist complete", totalMoves + " turns across all three rooms." + (best && best <= totalMoves ? " Best: " + best + "." : " New best."), "Play again");
+}
+
+const keys = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", " ":"wait" };
+function planEndpoint() {
+  return plan.reduce((pos, direction) => pos + moves[direction][0] + moves[direction][1] * 9, player);
+}
+function queueMove(direction) {
+  if (mode !== "playing" || replaying) return;
+  if (plan.length >= limit) {
+    status.textContent = "Plan full. Play the six moves or undo one.";
+    return;
+  }
+  const [dx, dy] = moves[direction];
+  if (isWall(planEndpoint() + dx + dy * 9)) {
+    status.textContent = "That route hits a wall.";
+    return;
+  }
+  plan.push(direction);
+  status.textContent = "Move " + plan.length + " queued.";
+  render();
+}
+function playPlan() {
+  if (mode !== "playing" || replaying || !plan.length) return;
+  replaying = true;
+  for (const control of controls) control.disabled = true;
+  render();
+  function advance() {
+    if (mode !== "playing") return;
+    move(plan.shift());
+    if (mode !== "playing") return;
+    if (plan.length) {
+      window.setTimeout(advance, 230);
+      return;
+    }
+    replaying = false;
+    for (const control of controls) control.disabled = false;
+    render();
+    board.focus({ preventScroll: true });
+  }
+  advance();
+}
+execute.addEventListener("click", playPlan);
+undo.addEventListener("click", () => {
+  plan.pop();
+  status.textContent = "Last move removed.";
+  render();
+});
+board.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    playPlan();
+    return;
+  }
+  const direction = keys[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  if (!event.repeat) queueMove(direction);
+});
+board.addEventListener("click", event => {
+  const cell = event.target.closest("[data-tile]");
+  if (!cell || mode !== "playing") return;
+  const next = Number(cell.dataset.tile);
+  const endpoint = planEndpoint();
+  const dx = next % 9 - endpoint % 9;
+  const dy = Math.floor(next / 9) - Math.floor(endpoint / 9);
+  const direction = Object.keys(moves).find(key => moves[key][0] === dx && moves[key][1] === dy);
+  if (direction) queueMove(direction);
+});
+document.querySelector("#pad").addEventListener("click", event => {
+  const button = event.target.closest("[data-move]");
+  if (button) queueMove(button.dataset.move);
+});
+reset.addEventListener("click", begin);
+play.addEventListener("click", begin);
+loadRoom();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inspect approved release files and see what changed in a staging deployment.">
+  <meta name="theme-color" content="#0a0d12">
+  <title>Sentinel · Smokey Hollow Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../script.js" defer></script>
+</head>
+<body class="sentinel">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><span aria-hidden="true"></span>Smokey Hollow Labs</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" hidden>Menu</button>
+      <nav id="primary-nav" aria-label="Primary">
+          <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/">Studios</a>
+          <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap checker">
+    <section class="check-header">
+      <div>
+        <p class="eyebrow">Smokey Hollow Defence / Sentinel</p>
+        <h1>Release checker</h1>
+        <p>See what changed before you publish. Files are hashed locally in this browser.</p>
+      </div>
+      <div class="art art-sentinel"><canvas aria-hidden="true"></canvas></div>
+    </section>
+    <section class="check-box" aria-labelledby="compare-title">
+      <div class="check-row">
+        <h2 id="compare-title">Compare releases</h2>
+        <button id="example">Try a sample</button>
+      </div>
+      <div class="check-inputs">
+        <section>
+          <h3>Trusted release</h3>
+          <p id="base-name">Select a known-good folder or a saved baseline.</p>
+          <div class="check-actions">
+            <button id="choose-base">Choose folder</button>
+            <button id="import-base">Load baseline</button>
+            <input type="file" id="base-files" webkitdirectory multiple hidden>
+            <input type="file" id="baseline" accept=".json" hidden>
+          </div>
+          <button id="save-base" hidden>Save baseline ↓</button>
+        </section>
+        <section>
+          <h3>Current build</h3>
+          <p id="build-name">Select the folder you plan to publish.</p>
+          <button id="choose-build">Choose folder</button>
+          <input type="file" id="build-files" webkitdirectory multiple hidden>
+        </section>
+      </div>
+      <div class="check-actions">
+        <button id="compare" disabled>Compare files</button>
+        <button id="reset">Reset</button>
+        <span id="status" role="status"></span>
+      </div>
+    </section>
+    <section id="evidence" class="check-box" aria-labelledby="verdict" hidden>
+      <div class="check-row"><h2 id="verdict"></h2><button id="report">Save JSON report ↓</button></div>
+      <p id="scope"></p>
+      <div id="totals" class="check-row"></div>
+      <div id="changes"></div>
+      <details><summary>Swarm review brief</summary><pre id="brief"></pre></details>
+    </section>
+    <details class="check-help"><summary>How to save and verify a release</summary>
+      <p>Select a folder you trust, then save its baseline outside the folder. Keep that JSON file safe. Next time, load it and select the current build. Each baseline contains relative filenames and SHA-256 fingerprints.</p>
+      <p>Sentinel compares the files supplied by your browser. Hidden files may be omitted. Empty directories, permissions and the live website are outside this check. A match confirms identical file paths and content in the selected sets. Review unexpected differences before publishing.</p>
+    </details>
+    <script src="integrity.js"></script>
+    <script src="checker.js"></script>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© 2026 Smokey Hollow Labs</p>
+      <nav aria-label="Footer">
+        <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/">Studios</a>
+          <a href="../#about">About</a>
+        <a href="https://github.com/ABCodingProjects">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

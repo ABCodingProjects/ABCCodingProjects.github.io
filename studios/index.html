@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play seven original games in Studio Forge and hear lo-fi instrumentals in Studio Audio.">
+  <meta name="theme-color" content="#0a0d12">
+  <title>Studios · Smokey Hollow Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../script.js" defer></script>
+</head>
+<body class="studios">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><span aria-hidden="true"></span>Smokey Hollow Labs</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" hidden>Menu</button>
+      <nav id="primary-nav" aria-label="Primary">
+          <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/" aria-current="page">Studios</a>
+          <a href="../#about">About</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <h1 class="studio-title">Smokey Hollow Studios</h1>
+    <nav class="studio-jump" aria-label="Studios sections"><a href="#forge">Studio Forge ↓</a><a href="#audio">Studio Audio ↓</a></nav>
+    <div class="studio-split">
+      <section id="forge">
+        <h2>Studio Forge</h2>
+        <div class="art art-studios" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
+        <div class="game-list">
+          <a class="game-tile" href="brick-current/" aria-label="Play Brick Current">
+            <canvas width="144" height="112" data-game="brick-current" aria-hidden="true"></canvas>
+            <div><h3>Brick Current</h3><p>Rotate tiles and route power through a circuit.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="dachshund-dash/" aria-label="Play Dachshund Dash">
+            <canvas width="144" height="112" data-game="dachshund-dash" aria-hidden="true"></canvas>
+            <div><h3>Dachshund Dash</h3><p>Guide a dachshund through a neighborhood obstacle course.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="emberwake/" aria-label="Play Emberwake">
+            <canvas width="144" height="112" data-game="emberwake" aria-hidden="true"></canvas>
+            <div><h3>Emberwake</h3><p>Fly a Cinderwing through a volcanic bay.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="lantern-line/" aria-label="Play Lantern Line">
+            <canvas width="144" height="112" data-game="lantern-line" aria-hidden="true"></canvas>
+            <div><h3>Lantern Line</h3><p>Pilot a lantern through changing winds.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="orbit-courier/" aria-label="Play Orbit Courier">
+            <canvas width="144" height="112" data-game="orbit-courier" aria-hidden="true"></canvas>
+            <div><h3>Orbit Courier</h3><p>Time each orbital release to deliver your cargo.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="pocket-heist/" aria-label="Play Pocket Heist">
+            <canvas width="144" height="112" data-game="pocket-heist" aria-hidden="true"></canvas>
+            <div><h3>Pocket Heist</h3><p>Plan your moves, then watch the escape play out.</p></div><span aria-hidden="true">↗</span>
+          </a>
+          <a class="game-tile" href="table-rally/" aria-label="Play Table Rally">
+            <canvas width="144" height="112" data-game="table-rally" aria-hidden="true"></canvas>
+            <div><h3>Table Rally</h3><p>Play a quick table tennis match against the computer. Three difficulty levels, first to seven.</p></div><span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+      <section id="audio" class="beats">
+        <h2>Studio Audio</h2>
+        <div class="art art-sound" aria-hidden="true"><canvas aria-hidden="true"></canvas></div>
+        <div class="album">
+          <label class="track-select">Choose an instrumental
+            <select id="playlist">
+              <option value="rain">After Rain · Lo-fi</option>
+              <option value="sky">Cloud Atlas · Ethereal</option>
+              <option value="house">Midnight Line · Deep house lo-fi</option>
+              <option value="quiet">Stillwater · Peaceful lo-fi</option>
+            </select>
+          </label>
+          <div class="track"><p class="eyebrow">Studio Beats</p><h3>After Rain</h3>
+          <p id="mix">Lo-fi keys and brushed drums · 76 BPM</p><small role="status" id="render-status"></small>
+          <audio controls loop preload="metadata" aria-label="After Rain by Studio Beats"></audio></div>
+          <div class="sleeve" aria-hidden="true"><div class="record"></div><canvas width="600" height="600"></canvas></div>
+
+        </div>
+      <script>
+// After Rain • 16 bars at 76 BPM. Render voices into a circular buffer for a clean loop.
+function afterRain() {
+  const rate = 24000, beat = 60/76
+  const track = new Float32Array(Math.round(rate*beat*64))
+  let seed = 76
+  const noise = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0)/2147483648)-1
+  function voice(start, duration, sample) {
+    const first = Math.round(start*beat*rate)
+    for (let i=0;i<duration*rate;i++) {
+      const fade = Math.min(1,(duration-i/rate)*30)
+      track[(first+i)%track.length] += sample(i/rate)*fade
+    }
+  }
+  function keys(start,note,gain,decay) {
+    const omega = 2*Math.PI*440*2**((note-69)/12)
+    voice(start,decay*4,t=>{
+      const phase = omega*t+.11*Math.sin(16*t)
+      return gain*(1-Math.exp(-120*t))*Math.exp(-t/decay)*
+        (Math.sin(phase+.47*Math.sin(phase*2)*Math.exp(-6*t))+.18*Math.sin(phase*1.004))
+    })
+  }
+  const chords = [[38,53,57,60,64],[31,53,57,59,64],[36,52,55,59,62],[33,52,55,60,64]]
+  const melody = [[72,76,74],[71,69,67],[64,67,71],[72,69,64]]
+  for(let bar=0;bar<16;bar++){
+    const b=bar*4, [bass,...chord]=chords[bar%4]
+    chord.forEach((note,i)=>{
+      keys(b+.02*i,note,.084,1.16)
+      keys(b+2.56+.012*i,note,.043,.58)
+    })
+    keys(b,bass,.19,.82)
+    keys(b+2.48,bass+12,.09,.44)
+    if(bar%4!==0)melody[bar%4].forEach((note,i)=>{
+      const at=b+[.54,1.77,3.04][i]
+      keys(at,note+(bar>=8&&i===1?5:0),.075,.43)
+      keys(at+.75,note,.021,.36)
+    })
+    for(const pos of [0,2.54,...(bar%2?[3.76]:[])]){
+      voice(b+pos,.38,t=>.33*Math.sin(300*t+12*(1-Math.exp(-34*t)))*Math.exp(-12*t))
+    }
+    for(const pos of [1.04,3.04]){
+      let filtered=0
+      voice(b+pos,.29,t=>((filtered=.64*filtered+.36*noise())*.27+.08*Math.sin(1140*t))*Math.exp(-18*t))
+    }
+    for(let i=0;i<8;i++){
+      let last=0
+      voice(b+i*.5+(i%2?.06:0),.13,t=>{
+        const next=noise(), high=next-last
+        last=next
+        return high*(i%2?.022:.013)*Math.exp(-39*t)
+      })
+    }
+  }
+  const bytes=new ArrayBuffer(44+track.length*2), wav=new DataView(bytes)
+  const tag=(i,s)=>[...s].forEach((ch,j)=>wav.setUint8(i+j,ch.charCodeAt(0)))
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,value] of [[4,bytes.byteLength-8],[16,16],[24,rate],[28,rate*2],[40,bytes.byteLength-44]])wav.setUint32(i,value,true)
+  for(const [i,value] of [[20,1],[22,1],[32,2],[34,16]])wav.setUint16(i,value,true)
+  track.forEach((value,i)=>wav.setInt16(44+2*i,Math.tanh(value*1.7)*30000,true))
+  return bytes
+}
+
+function instrumental(style) {
+  const house=style==='house', sky=style==='sky'
+  const bpm=house?114:sky?70:66
+  const rate=24000, beat=60/bpm, bars=house?32:16
+  const length=Math.round(rate*beat*4*bars)
+  const left=new Float32Array(length), right=new Float32Array(length)
+  let seed=bpm
+  function noise(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return seed/2147483648-1
+  }
+  function note(at,duration,pan,render){
+    const start=Math.round(at*beat*rate)
+    for(let i=0;i<duration*rate;i++){
+      const t=i/rate,index=(start+i)%length
+      const value=render(t)*Math.min(1,(duration-t)*50)
+      left[index]+=value*(1-pan)
+      right[index]+=value*(1+pan)
+    }
+  }
+  function tone(at,midi,gain,decay,pan=0,pad=false){
+    const freq=2*Math.PI*440*2**((midi-69)/12)
+    note(at,decay*4,pan,t=>{
+      const env=(1-Math.exp(-(pad?3:170)*t))*Math.exp(-t/decay)
+      const phase=freq*t+.14*Math.sin(12*t+at)
+      const body=pad?.6*Math.sin(phase)+.4*Math.sin(phase*1.003):
+        Math.sin(phase+.44*Math.sin(2*phase)*Math.exp(-5*t))+.12*Math.sin(phase*2.001)
+      return env*gain*body
+    })
+  }
+  const chords=house?[[29,53,56,60,63],[25,53,56,60,65],[32,55,60,63,70],[27,53,55,58,62]]:
+    sky?[[26,57,61,64,66],[30,57,61,64,68],[33,56,59,61,64],[28,56,59,62,66]]:
+    [[36,52,55,59,62],[33,52,55,60,64],[29,53,57,60,64],[31,53,57,59,62]]
+  const motif=sky?[76,81,85,83,80,76,78,73]:house?[72,68,63,65,67,70,74,72]:[67,71,74,72,69,64,67,62]
+  for(let bar=0;bar<bars;bar++){
+    const start=bar*4,[root,...chord]=chords[bar%4]
+    chord.forEach((pitch,i)=>{
+      const pan=(i-1.5)*.24
+      if(house){
+        for(const off of [.52,1.78,2.53,3.52])tone(start+off,pitch,.072,.22,pan)
+      }else{
+        tone(start+i*(sky?.11:.048),pitch,sky?.085:.065,sky?2.6:1.12,pan,sky)
+        if(sky)tone(start+.28+i*.36,pitch+12,.04,.82,-pan)
+        else tone(start+2.25+i*.045,pitch,.04,.52,-pan)
+      }
+    })
+    if(!house||bar>=4){
+      const pattern=house?[.48,1.48,2.5,3.28]:[0,2.52]
+      for(const off of pattern)tone(start+off,root+(off>3?12:0),house?.22:.14,house?.24:.86)
+    }
+    if(bar%4!==3&&(!house||bar>=8)){
+      const n=bar%8
+      tone(start+.06,motif[n],.08,sky?1.15:.53,-.2)
+      tone(start+1.52,motif[(n+2)%8],.061,.63,.22)
+      if(bar%2)tone(start+2.78,motif[(n+4)%8],.05,.46,-.12)
+    }
+    if(house&&bar>=16&&bar<20)continue
+    for(const off of house?[0,1,2,3]:sky?[0]:[0,2.54]){
+      note(start+off,.42,0,t=>(house?.42:sky?.1:.23)*Math.sin(306*t+14*(1-Math.exp(-40*t)))*Math.exp(-12*t))
+    }
+    if(!sky)for(const off of [1.03,3.03]){
+      let low=0
+      note(start+off,.25,.04,t=>((low=.54*low+.46*noise())*(house?.24:.12)+.045*Math.sin(1194*t))*Math.exp(-17*t))
+    }
+    for(let i=0;i<(sky?4:8);i++){
+      let last=0
+      note(start+i*(sky?1:.5)+(i%2?.038:0),.17,i%2?.3:-.3,t=>{
+        const v=noise(),high=v-last
+        last=v
+        return high*(house?.027:sky?.004:.009)*Math.exp(-(i%2?24:55)*t)
+      })
+    }
+  }
+  const bytes=new ArrayBuffer(44+4*length),wav=new DataView(bytes)
+  function tag(i,s){for(let j=0;j<s.length;j++)wav.setUint8(i+j,s.charCodeAt(j))}
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,v] of [[4,bytes.byteLength-8],[16,16],[24,rate],[28,rate*4],[40,4*length]])wav.setUint32(i,v,true)
+  for(const [i,v] of [[20,1],[22,2],[32,4],[34,16]])wav.setUint16(i,v,true)
+  const delay=Math.round(rate*beat*.75)
+  for(let i=0;i<length;i++){
+    const echo=(i+length-delay)%length
+    const wet=sky?.34:house?.09:.17
+    wav.setInt16(44+4*i,Math.tanh((left[i]+wet*right[echo])*2)*29600,true)
+    wav.setInt16(46+4*i,Math.tanh((right[i]+wet*left[echo])*2)*29600,true)
+  }
+  return bytes
+}
+
+const player=document.querySelector('.beats audio')
+const playlist=document.querySelector('#playlist')
+const mix=document.querySelector('#mix')
+const statusText=document.querySelector('#render-status')
+const descriptions={
+  rain:'Lo-fi keys and brushed drums · 76 BPM',
+  sky:'Ethereal pads and drifting bells · 70 BPM',
+  house:'Deep house chords and rolling bass · 114 BPM',
+  quiet:'Peaceful electric piano and soft percussion · 66 BPM'
+}
+const source=URL.createObjectURL(new Blob([afterRain.toString(),'\n',instrumental.toString(),
+  '\nonmessage=({data})=>{const bytes=data==="rain"?afterRain():instrumental(data);postMessage(bytes,[bytes])}'],{type:'text/javascript'}))
+let renderer
+function selectTrack(){
+  const current=playlist.value
+  const title=playlist.selectedOptions[0].textContent.split(' · ')[0]
+  const resume=!player.paused
+  player.pause()
+  if(player.src)URL.revokeObjectURL(player.src)
+  player.removeAttribute('src')
+  player.load()
+  player.setAttribute('aria-label',title+' by Studio Beats')
+  document.querySelector('.track h3').textContent=title
+  mix.textContent=descriptions[current]
+  statusText.textContent='Preparing audio…'
+  document.querySelector('.beats').dataset.track=current
+  window.dispatchEvent(new Event('trackchange'))
+  renderer?.terminate()
+  const worker=new Worker(source)
+  renderer=worker
+  worker.onmessage=({data})=>{
+    if(renderer!==worker)return
+    player.src=URL.createObjectURL(new Blob([data],{type:'audio/wav'}))
+    worker.terminate()
+    statusText.textContent=''
+    if(resume)player.play().catch(()=>{statusText.textContent='Press play to start.'})
+  }
+  worker.onerror=()=>{statusText.textContent='Could not prepare audio. Select another track to retry.'}
+  worker.postMessage(current)
+}
+playlist.addEventListener('change',selectTrack)
+selectTrack()
+player.onplay=()=>player.closest('.beats').classList.add('playing')
+player.onpause=()=>player.closest('.beats').classList.remove('playing')
+      </script>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© 2026 Smokey Hollow Labs</p>
+      <nav aria-label="Footer">
+        <a href="../">Home</a>
+          <a href="../defence/">Defence</a>
+          <a href="../studios/" aria-current="page">Studios</a>
+          <a href="../#about">About</a>
+        <a href="https://github.com/ABCodingProjects">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

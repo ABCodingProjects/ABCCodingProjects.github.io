@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Rotate circuit tiles to route a charge through three compact puzzles from Studio Forge.">
+<title>Brick Current · Studio Forge</title>
+<style>
+:root{color-scheme:dark;color:#edfcff;background:#08151c;font:16px system-ui,sans-serif;--cyan:#92fff0;--muted:#adc8ce;--line:#2c525c}
+*{box-sizing:border-box}body{margin:0}main{width:min(100% - 2rem,38rem);margin:auto;padding:1.2rem 0 2.5rem}header,.actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem 1rem}header{font-size:.82rem;color:var(--muted)}a{color:var(--cyan);text-underline-offset:4px}h1{margin:.8rem 0 .4rem;font-size:clamp(2.6rem,9vw,4.2rem);line-height:1;letter-spacing:-.075em}p{margin:.45rem 0;color:var(--muted)}.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:.65rem .65rem 0 0;margin-top:1.05rem;background:#112731}.hud div{padding:.5rem .65rem}.hud div+div{border-left:1px solid var(--line)}.hud span{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:.68rem;color:var(--muted)}.hud strong{font-size:1.12rem;font-variant-numeric:tabular-nums}.stage{position:relative;padding:.65rem;border:1px solid var(--line);border-top:0;border-radius:0 0 .65rem .65rem;background:linear-gradient(140deg,#0c252e,#0c1b28)}.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:.15rem .4rem}.tile{position:relative;display:grid;place-items:center;aspect-ratio:1;background:#172f39;border:1px solid #2c4a56;border-radius:.28rem;padding:0;touch-action:manipulation;--wire:#71939d}.tile:hover{border-color:#789da7}.tile.hot{--wire:#95fff1;background:#194343;box-shadow:inset 0 0 14px #78f5de21}.wire{position:absolute;background:var(--wire);border-radius:2px}.north,.south{width:10%;height:52%;left:45%}.east,.west{height:10%;width:52%;top:45%}.north{top:0}.south{bottom:0}.east{right:0}.west{left:0}.hub{width:17%;aspect-ratio:1;border-radius:100%;z-index:1;background:var(--wire)}.terminal{position:absolute;z-index:2;top:38%;width:25%;height:24%;display:grid;place-items:center;border-radius:.2rem;background:#33434d;color:#e7f8ff;font-size:clamp(.52rem,2vw,.95rem);font-weight:750}.source{left:-12%;background:#ffcc74;color:#281c13}.sink{right:-12%}.sink.live{background:#95fff1;color:#16332d}.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;background:#06151ae6;border-radius:inherit}.overlay[hidden]{display:none}.overlay h2{margin:0;font-size:clamp(1.4rem,5vw,2.35rem);letter-spacing:-.055em}.overlay p{margin:.5rem auto .85rem;max-width:35ch;color:#c9e1e6;font-size:.89rem}button{cursor:pointer;font:inherit}.action{border:1px solid var(--line);border-radius:.38rem;padding:.45rem .75rem;background:#142c34;color:#edfcff}.primary{background:var(--cyan);border-color:var(--cyan);color:#123029;font-weight:750}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;outline-offset:2px;z-index:4}.actions{margin-top:.7rem}.actions p{font-size:.8rem;flex:1}.status{min-height:1.4em;color:var(--cyan);font-size:.86rem}@media(max-width:450px){main{width:calc(100% - 1rem);padding-top:.75rem}.stage{padding:.45rem}.board{gap:3px}.hud div{padding:.45rem}.hud span{letter-spacing:.035em}}
+</style>
+</head>
+<body>
+<main>
+<header><span>Studio Forge</span><a href="../index.html">Back to Studio Forge</a></header>
+<h1>Brick Current</h1>
+<p>Rotate the bricks to route a charge from the amber source into every terminal.</p>
+<div class="hud"><div><span>Circuit</span><strong id="level">1 / 3</strong></div><div><span>Terminals</span><strong id="terminals">0 / 1</strong></div><div><span>Turns</span><strong id="turns">0</strong></div></div>
+<div class="stage">
+  <div class="board" id="board" role="group" aria-label="Circuit tiles" aria-describedby="instructions"></div>
+  <div class="overlay" id="overlay"><div><h2 id="title">Complete the circuit</h2><p id="detail">Tap a tile to turn it clockwise. Connected wires light up as charge flows.</p><button class="action primary" id="play">Start puzzle</button></div></div>
+</div>
+<div class="actions"><p id="instructions">Tap, click, or use arrows and Enter to rotate tiles.</p><button class="action" id="reset" disabled>Reset circuit</button></div>
+<p class="status" id="status" role="status"></p>
+</main>
+<script>
+"use strict";
+const cols = 6;
+const rows = 5;
+const north = 1, east = 2, south = 4, west = 8;
+const directions = [
+  { bit:north, opposite:south, dx:0, dy:-1, style:"north" },
+  { bit:east, opposite:west, dx:1, dy:0, style:"east" },
+  { bit:south, opposite:north, dx:0, dy:1, style:"south" },
+  { bit:west, opposite:east, dx:-1, dy:0, style:"west" }
+];
+const stages = [
+  { source:2, paths:[[[0,2],[1,2],[1,1],[2,1],[3,1],[3,2],[4,2],[4,3],[5,3]]] },
+  { source:3, paths:[
+    [[0,3],[1,3],[1,2],[2,2],[3,2],[3,1],[4,1],[5,1]],
+    [[2,2],[2,3],[3,3],[4,3],[4,4],[5,4]]
+  ] },
+  { source:2, paths:[
+    [[0,2],[1,2],[1,1],[2,1],[2,0],[3,0],[4,0],[5,0]],
+    [[1,2],[2,2],[3,2],[3,1],[4,1],[4,2],[5,2]],
+    [[2,2],[2,3],[1,3],[1,4],[2,4],[3,4],[3,3],[4,3],[4,4],[5,4]]
+  ] }
+];
+const board = document.querySelector("#board");
+const status = document.querySelector("#status");
+const overlay = document.querySelector("#overlay");
+const play = document.querySelector("#play");
+const reset = document.querySelector("#reset");
+const cells = Array.from({ length:cols * rows }, (_, index) => {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.dataset.tile = index;
+  element.className = "tile";
+  element.tabIndex = -1;
+  board.append(element);
+  return element;
+});
+let stage = 0, turns = 0, total = 0, cursor = 0, source = 0;
+let ending = [];
+let solution = [];
+let masks = [];
+let mode = "ready";
+const tile = (x,y) => y * cols + x;
+const rotateMask = mask => ((mask << 1) & 15) | (mask >> 3);
+function setCircuit() {
+  const setup = stages[stage];
+  turns = 0;
+  source = tile(0,setup.source);
+  cursor = source;
+  solution = Array(cols * rows).fill(0);
+  ending = [];
+  solution[source] = west;
+  for (const path of setup.paths) {
+    for (let i = 1; i < path.length; i++) {
+      const [x,y] = path[i - 1];
+      const [nx,ny] = path[i];
+      const dir = directions.find(entry => entry.dx === nx - x && entry.dy === ny - y);
+      solution[tile(x,y)] |= dir.bit;
+      solution[tile(nx,ny)] |= dir.opposite;
+    }
+    const [x,y] = path.at(-1);
+    ending.push(tile(x,y));
+    solution[tile(x,y)] |= east;
+  }
+  masks = solution.map((mask,i) => {
+    let value = mask || [5,3,10,6,9,7][(i + stage * 2) % 6];
+    for (let step = 0; step < (i * 7 + stage + 1) % 4; step++) value = rotateMask(value);
+    return value;
+  });
+}
+function charge() {
+  const lit = new Set();
+  if (!(masks[source] & west)) return lit;
+  lit.add(source);
+  const queue = [source];
+  for (const index of queue) {
+    const x = index % cols;
+    const y = Math.floor(index / cols);
+    for (const direction of directions) {
+      const nx = x + direction.dx;
+      const ny = y + direction.dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !(masks[index] & direction.bit)) continue;
+      const neighbor = tile(nx,ny);
+      if (lit.has(neighbor) || !(masks[neighbor] & direction.opposite)) continue;
+      lit.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
+  return lit;
+}
+function render() {
+  const lit = charge();
+  const charged = ending.filter(index => lit.has(index) && masks[index] & east);
+  cells.forEach((cell,index) => {
+    const arms = directions.filter(dir => masks[index] & dir.bit);
+    const sourceTile = index === source;
+    const sinkTile = ending.includes(index);
+    cell.classList.toggle("hot",lit.has(index));
+    cell.disabled = mode !== "running";
+    cell.tabIndex = index === cursor && mode === "running" ? 0 : -1;
+    cell.setAttribute("aria-label", (sourceTile ? "Source, " : sinkTile ? "Terminal, " : "") + "Row " + (Math.floor(index/cols)+1) + ", column " + (index%cols+1) + ", " + arms.map(arm=>arm.style).join(", ") + (lit.has(index) ? ", powered" : ""));
+    cell.innerHTML = arms.map(arm=>'<span class="wire '+arm.style+'"></span>').join("") + '<span class="hub"></span>'
+      + (sourceTile ? '<span class="terminal source">ϟ</span>' : "")
+      + (sinkTile ? '<span class="terminal sink'+(charged.includes(index) ? " live" : "")+'">◆</span>' : "");
+  });
+  document.querySelector("#level").textContent = (stage+1) + " / " + stages.length;
+  document.querySelector("#terminals").textContent = charged.length + " / " + ending.length;
+  document.querySelector("#turns").textContent = turns;
+  return charged.length === ending.length;
+}
+function begin() {
+  if (mode === "clear") stage++;
+  if (mode === "won") { stage = 0; total = 0; }
+  setCircuit();
+  mode = "running";
+  overlay.hidden = true;
+  reset.disabled = false;
+  render();
+  status.textContent = "Circuit " + (stage+1) + " ready.";
+  cells[cursor].focus({preventScroll:true});
+}
+function rotate(index) {
+  if (mode !== "running") return;
+  cursor = index;
+  masks[index] = rotateMask(masks[index]);
+  turns++;
+  if (!render()) return;
+  total += turns;
+  mode = stage + 1 === stages.length ? "won" : "clear";
+  overlay.hidden = false;
+  reset.disabled = true;
+  status.textContent = "All terminals powered.";
+  document.querySelector("#title").textContent = mode === "won" ? "Grid online" : "Circuit complete";
+  document.querySelector("#detail").textContent = mode === "won" ? "You routed all three circuits in " + total + " turns." : "You connected every terminal in " + turns + " turns.";
+  play.textContent = mode === "won" ? "Play again" : "Next circuit";
+  render();
+  play.focus({preventScroll:true});
+}
+board.addEventListener("click", event=>{
+  const cell=event.target.closest("[data-tile]");
+  if (cell) rotate(Number(cell.dataset.tile));
+});
+board.addEventListener("keydown", event=>{
+  const direction={ArrowUp:directions[0],ArrowRight:directions[1],ArrowDown:directions[2],ArrowLeft:directions[3]}[event.key];
+  if (!direction || mode !== "running") return;
+  event.preventDefault();
+  const x=cursor%cols + direction.dx;
+  const y=Math.floor(cursor/cols)+direction.dy;
+  if (x<0 || x>=cols || y<0 || y>=rows) return;
+  cells[cursor].tabIndex=-1;
+  cursor=tile(x,y);
+  cells[cursor].tabIndex=0;
+  cells[cursor].focus({preventScroll:true});
+});
+play.addEventListener("click",begin);
+reset.addEventListener("click",begin);
+setCircuit();
+render();
+</script>
+</body>
+</html>
