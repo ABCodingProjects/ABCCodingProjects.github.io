@@ -4,19 +4,14 @@ import { lstat, readFile, readdir, realpath, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checkDeployment } from "./deployment.mjs";
 
-const hashPattern = /^[a-f0-9]{64}$/;
+import integrity from "../../sentinel/integrity.js";
+const {validateRelease, readApprovedEntries, compareRelease} = integrity;
 
 function localPath(value) {
   if (!value || /^(?:[a-z][a-z0-9+.-]*:\/\/|[\\/]{2})/i.test(value)) {
     throw new Error("Use a local filesystem path.");
   }
   return resolve(value);
-}
-
-function validateRelease(value) {
-  if (typeof value !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(value)) {
-    throw new Error("Use a release identifier of 1–80 letters, digits, dots, underscores, or hyphens.");
-  }
 }
 
 function outside(root, path) {
@@ -43,24 +38,6 @@ async function snapshot(root, directory = root) {
     }
   }
   return files;
-}
-
-function readApprovedEntries(manifest) {
-  if (manifest?.schema !== "sentinel.approved-release.v1" || !Array.isArray(manifest.files) || !manifest.files.length) {
-    throw new Error("Expected a nonempty Sentinel approved manifest.");
-  }
-  validateRelease(manifest.release);
-  const entries = new Map();
-  for (const entry of manifest.files) {
-    const { path, sha256 } = entry ?? {};
-    if (typeof path !== "string" || path.includes("\\")
-        || path.split("/").some(segment => !segment || segment === "." || segment === "..")
-        || typeof sha256 !== "string" || !hashPattern.test(sha256) || entries.has(path)) {
-      throw new Error("Invalid or duplicate file entry in approved manifest.");
-    }
-    entries.set(path, sha256);
-  }
-  return entries;
 }
 
 async function main() {
@@ -97,29 +74,11 @@ async function main() {
 
   if (!(await lstat(manifestPath)).isFile()) throw new Error("The approved manifest must be a regular file.");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  const approved = readApprovedEntries(manifest);
+  readApprovedEntries(manifest);
   const files = await snapshot(root);
-  const actual = new Map(files.map(({ path, sha256 }) => [path, sha256]));
-  const changes = [];
-  for (const [path, expected] of approved) {
-    const observed = actual.get(path);
-    if (observed === undefined) changes.push({ kind: "missing", path, expected });
-    else if (observed !== expected) changes.push({ kind: "modified", path, expected, observed });
-  }
-  for (const [path, observed] of actual) {
-    if (!approved.has(path)) changes.push({ kind: "unexpected", path, observed });
-  }
-  const report = {
-    schema: "sentinel.release-check.v1",
-    release: manifest.release,
-    checkedAt: new Date().toISOString(),
-    approvedFiles: approved.size,
-    checkedFiles: actual.size,
-    result: changes.length ? "drift" : "match",
-    changes
-  };
+  const report = compareRelease(manifest, files);
   console.log(JSON.stringify(report, null, 2));
-  if (changes.length) process.exitCode = 2;
+  if (report.result === "drift") process.exitCode = 2;
 }
 
 main().catch(error => {

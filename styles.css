@@ -275,3 +275,38 @@ figcaption { margin-top: .65rem; color: var(--muted); font-size: .8rem; }
   .home .waterfall-rail .art-toggle::before {content:"Ⅱ";font:600 1rem system-ui}
   .home[data-motion-paused] .waterfall-rail .art-toggle::before {content:"▶"}
 }
+
+.checker {padding-block:2rem 5rem}
+.check-header,.check-inputs {display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.check-header {grid-template-columns:1.6fr 1fr;align-items:center;margin-bottom:2rem}
+.check-header h1 {font-size:clamp(2.5rem,5vw,4.5rem);letter-spacing:-.055em;margin-bottom:.9rem}
+.check-header .art {min-height:10rem}
+.checker p:not(.eyebrow),.check-help,#status {color:var(--muted);max-width:60ch}
+.checker h2 {font-size:1.55rem}
+.check-box {padding:clamp(1rem,3vw,2rem);border:1px solid var(--line);border-radius:.9rem;background:var(--surface);margin-bottom:1.25rem}
+.check-row,.check-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+.check-row {justify-content:space-between}
+.check-inputs {margin:1.5rem 0}
+.check-inputs section {background:#0b121b;border:1px solid #304250;border-radius:.65rem;padding:1.25rem;min-width:0}
+.check-inputs h3 {margin:0;font-size:1.1rem}
+.check-inputs p {margin:.4rem 0 1rem;overflow-wrap:anywhere}
+.check-box button {border:1px solid #425665;border-radius:.45rem;padding:.55rem .9rem;color:var(--text);background:#182634;cursor:pointer;font-size:.92rem}
+.check-box button:hover {border-color:var(--accent)}
+.check-box button:disabled {opacity:.48;cursor:default}
+.check-box #compare {background:var(--accent);color:#07271e;font-weight:650}
+.check-box #save-base,.check-box #reset {background:none;color:var(--accent);border:0}
+.check-box #save-base {margin-top:.55rem;padding-left:0}
+.checker summary {cursor:pointer;overflow-wrap:anywhere}
+.check-box details {border-top:1px solid var(--line);padding:.85rem 0}
+.check-box strong {display:inline-block;min-width:6.5rem;color:#ffc087}
+.check-box .missing {color:#ff9d99}
+.check-box .unexpected {color:#91cdff}
+.check-box pre {white-space:pre-wrap;overflow-wrap:anywhere;color:#c2d1de}
+#totals {padding:1rem 0;color:var(--accent)}
+.check-help p {margin-top:.8rem}
+@media(max-width:45rem){
+  .check-header,.check-inputs {grid-template-columns:minmax(0,1fr)}
+  .check-header .art {min-height:7rem}
+  .check-inputs section {padding:1rem}
+  .check-box button {font-size:.85rem;padding:.55rem .68rem}
+}
